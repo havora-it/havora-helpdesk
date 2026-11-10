@@ -1,0 +1,25 @@
+# Gemeinsames Netz des Helpdesks: Rails, Scheduler, Valkey, Memcached und
+# die Einmal-Container teilen einen Netz-Namespace. Valkey und Memcached
+# lauschen nur auf Unix-Sockets im Laufzeitverzeichnis von hv-helpdesk.
+[Unit]
+Description=Havora: Netz des Helpdesks (Zammad)
+
+[Pod]
+PodName=havora-helpdesk
+# PostgreSQL, Authelia (OIDC-Discovery), Stalwart (IMAP/Submission) und der
+# DC (LDAPS auf 10636) über 127.0.0.1 des Hosts: 169.254.1.3 (pasta)
+Network=pasta:--map-host-loopback,169.254.1.3
+AddHost={{ hostname('sso') }}:169.254.1.3
+AddHost=dc.{{ config.identity.realm | lower }}:169.254.1.3
+{% if config.mail is defined %}
+AddHost={{ hostname('mail') }}:169.254.1.3
+{% endif %}
+# Abrufe nach außen sind per Setting aus (lib/setup.rb, schon beim Seed);
+# zusätzlich zeigen die Namen ins Leere (Port 443 im Pod geschlossen):
+# Avatar-Suche per Mailadresse, GeoIP/Kalender, Geokodierung, Add-ons
+AddHost=images.zammad.com:127.0.0.1
+AddHost=geo.zammad.com:127.0.0.1
+AddHost=nominatim.openstreetmap.org:127.0.0.1
+AddHost=support.zammad.com:127.0.0.1
+# Nur das Netz teilen: jeder Container behält IPC und /dev/shm
+PodmanArgs=--share=net

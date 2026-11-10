@@ -1,0 +1,72 @@
+# havora-helpdesk
+
+Helpdesk und Ticketsystem für Havora Workspace auf Basis von
+[Zammad](https://zammad.org) (AGPL-3.0). **Testmodul, nur havora-testing**
+(Paketfeld `Havora-Channel: testing`, nicht im Metapaket).
+
+Einrichten: `havora module enable helpdesk` (Abschnitt `helpdesk` in der
+Antwortdatei, siehe `module/schema.json`).
+
+## Aufbau
+
+Pod `havora-helpdesk` des Dienstnutzers `hv-helpdesk` (rootless, read-only):
+
+| Container | Aufgabe |
+|---|---|
+| `havora-helpdesk-init` (einmalig) | `db:migrate`, beim ersten Mal Seed ohne Abrufe nach außen, danach `lib/setup.rb` (alle Einstellungen) |
+| `havora-helpdesk-config` (einmalig) | `lib/setup.rb --no-seed` nach Änderungen von `setup.json` (apply) bzw. `sync.json` (Abgleich) |
+| `havora-helpdesk-rails` | Puma nur auf `/run/havora-proxy/helpdesk/zammad.sock` (ADR 0037) |
+| `havora-helpdesk-scheduler` | Hintergrundjobs; Healthcheck über das Alter des letzten Job-Laufs |
+| `havora-helpdesk-valkey`, `-memcached` | eigene Instanzen, nur Unix-Sockets in `%t/havora-helpdesk` |
+
+- **Kein Websocket-Server:** Die Oberfläche nutzt AJAX-Long-Polling über Puma
+  (`websocket_backend: ajax`, spart ~430 MB).
+- **Ohne Elasticsearch:** Suche per SQL (Titel, Nummer, Artikel), keine
+  Anhangsuche und keine Berichte; Zeitauswertung geht ohne.
+- **Datenbank:** gemeinsames PostgreSQL (Rolle ohne Superuser) über
+  169.254.1.3, bis havora-postgres einen Socket anbietet.
+- **Anhänge** im Dataset `helpdesk/storage` (`storage_provider: File`).
+
+## Anmeldung und Rollen
+
+- Agenten und Admins melden sich über Authelia an (öffentlicher OIDC-Client
+  mit PKCE; Zammad kann kein Client-Secret).
+- Konten und Rollen kommen aus dem AD: Der LDAP-Import (Lesekonto
+  `havora-ldap-helpdesk`, LDAPS) nimmt nur aktive Mitglieder von
+  `helpdesk.access.agent_groups` (Rolle Agent) und `admin_groups` (Admin und
+  Agent). Gesperrte AD-Konten deaktiviert der nächste Import (stündlich).
+- Kein Login mit dem AD-Passwort an Authelia vorbei (`auth_ldap` leer), kein
+  Anlegen von Konten über OIDC.
+- Passwort-Login nur mit Kundenportal (`helpdesk.portal.enabled`) für
+  Kundenkonten.
+
+## Mail, Formular, Portal
+
+- Mit havora-mail legt der Abgleich (`bin/sync`) das Dienstpostfach
+  `support@<domain>` an (AD-Konto `havora-support`, Geräte-Passwort). Zammad
+  holt per IMAP ab und antwortet per Submission aus diesem Postfach.
+- Benachrichtigungen an Agenten gehen über `smtp()` (Konto
+  `havora-smtp-helpdesk`).
+- Erreichbarkeit (ADR 0042): `helpdesk.web` (Oberfläche, Portal) und
+  `helpdesk.form` (nur die Formularpfade) sind beide Standard intern.
+
+## Keine Abrufe nach außen
+
+Zammad fragt ohne Gegenmaßnahme `images.zammad.com` (jede neue Mailadresse),
+`geo.zammad.com` und Nominatim an. `lib/setup.rb` schaltet die Adapter schon
+während des Seeds ab und setzt die Settings leer, bevor der Scheduler
+startet. Zusätzlich zeigen diese Namen im Pod auf 127.0.0.1.
+
+## Zeiterfassung
+
+Ist eingeschaltet. Erfasst wird je Ticket/Antwort mit Tätigkeit (Typen aus
+`helpdesk.time_accounting.types`).
+
+- API: `POST /api/v1/tickets/<id>/time_accountings`.
+- Monatsauswertung: `GET /api/v1/time_accounting/log/by_{ticket,customer,organization,activity}/<jahr>/<monat>`,
+  mit `?download=true` als XLSX.
+
+## Tests
+
+`tests/run-in-container.sh` führt Lint, Unit-Tests, Paketbau und
+Installationstest aus. `tests/vm/` enthält den VM-E2E auf pvebuild.

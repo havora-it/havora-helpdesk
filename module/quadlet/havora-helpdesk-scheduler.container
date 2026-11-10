@@ -1,0 +1,52 @@
+# Hintergrunddienste von Zammad: Mails abholen, Trigger, Eskalationen,
+# LDAP-Import (stündlich), Benachrichtigungen. Healthcheck über das Alter
+# des letzten Job-Laufs (lib/health-scheduler; Zammad hat keinen).
+[Unit]
+Description=Havora: Helpdesk – Hintergrunddienste (Zammad)
+Requires=havora-helpdesk-init.service
+After=havora-helpdesk-init.service network-online.target
+ConditionPathIsMountPoint=%h/storage
+
+[Container]
+Image=registry.havora-it.de/havora-helpdesk/zammad:7.2
+ContainerName=havora-helpdesk-scheduler
+Pod=havora-helpdesk.pod
+User=0:0
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=all
+# Laufzeitdateien von Rails; Logs gehen nach stdout (journald)
+Tmpfs=/opt/zammad/tmp
+Tmpfs=/opt/zammad/log
+Tmpfs=/tmp
+EnvironmentFile=%h/zammad.env
+# Sockets von Valkey und Memcached
+Volume=%t/havora-helpdesk:/run/havora-helpdesk
+Volume=%h/storage:/opt/zammad/storage
+# CAs des Hosts und des DC (bin/sync), SSL_CERT_FILE in zammad.env
+Volume=%h/tls:/etc/havora/tls:ro
+Volume=/usr/share/havora/modules/helpdesk/lib:/havora:ro
+LogDriver=journald
+LogOpt=tag=helpdesk-scheduler
+# Entrypoint des Images: wartet, bis Migrationen und Seed durch sind
+Exec=zammad-scheduler
+HealthCmd=["/havora/health-scheduler"]
+HealthInterval=60s
+HealthTimeout=20s
+HealthStartPeriod=300s
+HealthRetries=3
+Notify=healthy
+HealthOnFailure=kill
+StopTimeout=30
+AutoUpdate=registry
+
+[Service]
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=900
+# Gemessen (Spike 7.2.2): ~560–700 MB
+MemoryHigh=896M
+MemoryMax=1152M
+
+[Install]
+WantedBy=default.target

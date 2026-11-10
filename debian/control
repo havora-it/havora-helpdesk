@@ -1,0 +1,30 @@
+Source: havora-helpdesk
+Section: admin
+Priority: optional
+Maintainer: Thorsten Spille <thorsten.spille@gmail.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Homepage: https://code.bashclub.org/freehold-office/havora-helpdesk
+Vcs-Git: https://code.bashclub.org/freehold-office/havora-helpdesk.git
+Vcs-Browser: https://code.bashclub.org/freehold-office/havora-helpdesk
+Rules-Requires-Root: no
+
+Package: havora-helpdesk
+Architecture: all
+# Öffentlicher OIDC-Client (PKCE), ldap_accounts, exposure mit paths
+# (havora-core); Erreichbarkeit und havora-only-internal (havora-proxy
+# >= 0.24.0); safefs für bin/sync (havora-core)
+Depends: havora-core (>= 0.127.0), havora-identity (>= 0.47.0), havora-host (>= 0.5.0),
+ havora-postgres (>= 0.4.0), havora-proxy (>= 0.24.0), podman, python3, ${misc:Depends}
+# Nur havora-testing: freehold-ci publish (check.sh) veröffentlicht ein
+# Paket mit diesem Feld in kein anderes Repository; eine spätere Freigabe
+# nach stable muss es ebenso auslassen
+XB-Havora-Channel: testing
+Description: Havora Workspace – Helpdesk (Zammad, Testmodul)
+ Helpdesk und Ticketsystem auf Basis von Zammad: Tickets per Mail,
+ Webformular und Kundenportal, Zeiterfassung je Ticket mit
+ Monatsauswertung, SLAs und Wissensdatenbank. Agenten aus AD-Gruppen,
+ Anmeldung über Authelia. Rootless im Pod des Dienstnutzers hv-helpdesk
+ unter helpdesk.<domain>, ohne Abrufe nach außen.
+ .
+ Testmodul, nur in havora-testing.

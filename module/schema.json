@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "helpdesk_ad_group": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[^\"\\[\\]:;|=+*?<>/\\\\,#\\t\\n\\r]+$",
+      "description": "Name einer AD-Gruppe (sAMAccountName)"
+    }
+  },
+  "properties": {
+    "helpdesk": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "description": "Helpdesk havora-helpdesk auf Basis von Zammad unter helpdesk.<domain.primary> (übersteuerbar mit domain.hostnames.helpdesk). TESTMODUL, nur havora-testing. Agenten und Admins melden sich per SSO an; Kunden schreiben per Mail, Formular oder Portal.",
+      "properties": {
+        "access": {
+          "type": "object",
+          "additionalProperties": false,
+          "default": {},
+          "properties": {
+            "agent_groups": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {"$ref": "#/$defs/helpdesk_ad_group"},
+              "default": ["havora-helpdesk-agents"],
+              "description": "Mitglieder (auch verschachtelt) werden Agenten (Rolle Agent, Zugriff auf alle Gruppen aus helpdesk.groups). Der Abgleich legt fehlende Gruppen leer an; Konten kommen per LDAP-Abgleich nach Zammad"
+            },
+            "admin_groups": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {"$ref": "#/$defs/helpdesk_ad_group"},
+              "default": ["havora-helpdesk-admins"],
+              "description": "Mitglieder werden Admins und Agenten in Zammad. Admins der Antwortdatei (users mit admin: true) nimmt der Abgleich je einmal in die erste Gruppe auf"
+            }
+          }
+        },
+        "groups": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[^\\n\\r\\t:]+$"},
+          "default": ["Support"],
+          "description": "Ticket-Gruppen in Zammad. Die erste nimmt Mails des Dienstpostfachs und das Formular an"
+        },
+        "mail": {
+          "type": "object",
+          "additionalProperties": false,
+          "default": {},
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Tickets per Mail: Dienstpostfach <address>@<domain> in havora-mail (Konto havora-<address> im AD), Abruf per IMAP, Antworten per SMTP aus diesem Postfach. Nur mit havora-mail"
+            },
+            "address": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9._-]{0,38}[a-z0-9])?$",
+              "default": "support",
+              "description": "Lokaler Teil der Adresse des Dienstpostfachs"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "Absendername der Antworten; Standard: <customer.name> Support"
+            }
+          }
+        },
+        "portal": {
+          "type": "object",
+          "additionalProperties": false,
+          "default": {},
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false,
+              "description": "Kundenportal: Kunden melden sich mit eigenem Zammad-Konto (Passwort) an und sehen bzw. erstellen ihre Tickets. Öffentlich nur mit havora exposure set helpdesk.web public"
+            },
+            "signup": {
+              "type": "boolean",
+              "default": false,
+              "description": "Kunden dürfen sich selbst registrieren (sonst legt ein Agent das Konto an)"
+            }
+          }
+        },
+        "form": {
+          "type": "object",
+          "additionalProperties": false,
+          "default": {},
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false,
+              "description": "Webformular für die eigene Website (Zammad form_ticket_create, Honeypot und Grenzen je IP). Öffentlich mit havora exposure set helpdesk.form public; dann sind nur die Formularpfade von außen erreichbar"
+            }
+          }
+        },
+        "time_accounting": {
+          "type": "object",
+          "additionalProperties": false,
+          "default": {},
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Zeiterfassung je Ticket bzw. Antwort mit Monatsauswertung (API und XLSX)"
+            },
+            "unit": {
+              "enum": ["minute", "quarter", "hour", "day"],
+              "default": "minute",
+              "description": "Einheit der erfassten Zeit"
+            },
+            "types": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {"type": "string", "minLength": 1, "maxLength": 80},
+              "default": ["Support", "Fernwartung", "Vor Ort", "Telefon"],
+              "description": "Tätigkeiten zur Auswahl beim Erfassen (werden nur angelegt, nie gelöscht)"
+            }
+          }
+        }
+      }
+    }
+  }
+}

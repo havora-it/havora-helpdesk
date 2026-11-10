@@ -1,0 +1,21 @@
+[Unit]
+Description=Havora Workspace: Helpdesk abgleichen (AD-Gruppen, Dienstpostfach, LDAP)
+After=havora-unlock.service
+# Nur mit entsperrten Daten (Home von hv-helpdesk, AD)
+ConditionPathIsMountPoint=/srv/hv/helpdesk
+ConditionPathExists=/etc/havora/helpdesk-sync.json
+StartLimitIntervalSec=1h
+StartLimitBurst=20
+
+[Service]
+Type=oneshot
+ExecStart=/usr/share/havora/modules/helpdesk/bin/sync
+TimeoutStartSec=1800
+# Gescheiterter Lauf (z. B. Zammad startet gerade): mit wachsendem Abstand
+# noch einmal (systemd >= 254)
+Restart=on-failure
+RestartSec=1min
+RestartSteps=4
+RestartMaxDelaySec=15min
+StateDirectory=havora-helpdesk
+StateDirectoryMode=0700

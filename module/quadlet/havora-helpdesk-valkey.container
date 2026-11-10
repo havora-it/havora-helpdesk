@@ -1,0 +1,43 @@
+# Eigenes Valkey des Helpdesks (Websocket-Sitzungen, Sperren). Nur
+# Unix-Socket /run/havora-helpdesk/valkey.sock (Laufzeitverzeichnis von
+# hv-helpdesk, 0700), Passwort aus %h/valkey.conf (0600).
+[Unit]
+Description=Havora: Helpdesk – Valkey
+
+[Container]
+Image=registry.havora-it.de/havora-helpdesk/valkey:9.1
+ContainerName=havora-helpdesk-valkey
+Pod=havora-helpdesk.pod
+# Als root des Containers, also als hv-helpdesk: Socket gehört hv-helpdesk;
+# ohne den Entrypoint des Images (wechselte per setpriv den Nutzer)
+User=0:0
+Entrypoint=valkey-server
+Exec=/etc/valkey/valkey.conf
+Volume=%h/valkey.conf:/etc/valkey/valkey.conf:ro
+Volume=%t/havora-helpdesk:/run/havora-helpdesk
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=all
+LogDriver=journald
+LogOpt=tag=helpdesk-valkey
+# Antwort ohne Passwort (NOAUTH) zeigt den laufenden Server
+HealthCmd=["sh","-c","valkey-cli -s /run/havora-helpdesk/valkey.sock ping | grep -qE '^(PONG|NOAUTH)'"]
+HealthInterval=60s
+HealthTimeout=10s
+HealthStartPeriod=30s
+HealthRetries=3
+Notify=healthy
+HealthOnFailure=kill
+AutoUpdate=registry
+
+[Service]
+ExecStartPre=mkdir -p %t/havora-helpdesk
+ExecStartPre=rm -f %t/havora-helpdesk/valkey.sock
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=300
+MemoryHigh=96M
+MemoryMax=128M
+
+[Install]
+WantedBy=default.target

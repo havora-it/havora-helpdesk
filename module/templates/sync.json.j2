@@ -1,0 +1,20 @@
+{#- Einstellungen des Abgleichs (bin/sync, havora-helpdesk-sync.service,
+    root). Ohne Secrets: das Passwort des Dienstpostfachs legt der Abgleich
+    selbst an (havora-mail device-password). -#}
+{%- set hd = config.helpdesk -%}
+{%- set mailbox = none -%}
+{%- if hd.mail.enabled and config.mail is defined -%}
+{%- set mailbox = {
+      "address": hd.mail.address ~ "@" ~ config.domain.primary,
+      "account": "havora-" ~ hd.mail.address,
+      "name": hd.mail.name | default(config.customer.name ~ " Support"),
+      "imap_host": hostname('mail'),
+      "imap_port": 4993,
+      "smtp_host": hostname('mail'),
+      "smtp_port": 4587} -%}
+{%- endif -%}
+{%- set admins = (config.users | default([])) | selectattr('admin', 'defined') | selectattr('admin') | map(attribute='username') | list -%}
+{{ {"agent_groups": hd.access.agent_groups,
+    "admin_groups": hd.access.admin_groups,
+    "admins": admins,
+    "mailbox": mailbox} | tojson(indent=2) }}

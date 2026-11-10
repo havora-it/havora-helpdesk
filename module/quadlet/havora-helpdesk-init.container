@@ -1,0 +1,47 @@
+# Einmalig bei jedem Start des Helpdesks: Migrationen der Datenbank, beim
+# ersten Mal Seed ohne Abrufe nach außen, danach alle Einstellungen aus
+# %h/setup.json (lib/setup.rb). Läuft vor Rails und Scheduler (Requires);
+# PartOf: startet podman auto-update Rails mit neuem Image neu, laufen die
+# Migrationen vorher erneut.
+[Unit]
+Description=Havora: Helpdesk – Datenbank und Einstellungen (einmalig)
+PartOf=havora-helpdesk-rails.service
+After=havora-helpdesk-valkey.service havora-helpdesk-memcached.service
+Wants=havora-helpdesk-valkey.service havora-helpdesk-memcached.service
+ConditionPathIsMountPoint=%h/storage
+
+[Container]
+Image=registry.havora-it.de/havora-helpdesk/zammad:7.2
+ContainerName=havora-helpdesk-init
+Pod=havora-helpdesk.pod
+User=0:0
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=all
+# Laufzeitdateien von Rails; Logs gehen nach stdout (journald)
+Tmpfs=/opt/zammad/tmp
+Tmpfs=/opt/zammad/log
+Tmpfs=/tmp
+EnvironmentFile=%h/zammad.env
+# Sockets von Valkey und Memcached
+Volume=%t/havora-helpdesk:/run/havora-helpdesk
+Volume=%h/storage:/opt/zammad/storage
+# CAs des Hosts und des DC (bin/sync), SSL_CERT_FILE in zammad.env
+Volume=%h/tls:/etc/havora/tls:ro
+Volume=/usr/share/havora/modules/helpdesk/lib:/havora:ro
+Volume=%h/setup.json:/havora-conf/setup.json:ro
+Volume=%h/sync.json:/havora-conf/sync.json:ro
+Volume=%h/state:/havora-state
+LogDriver=journald
+LogOpt=tag=helpdesk-init
+Exec=bash -c "bundle exec rake db:migrate && exec bundle exec rails r /havora/setup.rb /havora-conf/setup.json /havora-conf/sync.json"
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=mkdir -p %t/havora-helpdesk
+ExecStartPre=/usr/share/havora/modules/helpdesk/lib/prepare %h
+# Erste Installation ~1 min, Major-Update mit vielen Migrationen länger
+TimeoutStartSec=1800
+MemoryHigh=896M
+MemoryMax=1280M

@@ -1,0 +1,39 @@
+{#- Sollzustand für lib/setup.rb (Einmal-Container havora-helpdesk-init
+    und -config). Enthält Secrets (LDAP-Lesekonto, SMTP, Monitoring-Token),
+    0600 hv-helpdesk. -#}
+{%- set hd = config.helpdesk -%}
+{%- set relay = smtp() -%}
+{%- set ldap = ldap_account() -%}
+{%- set notification = none -%}
+{%- if relay -%}
+{%- set smtp_options = {"host": relay.host, "port": relay.port, "ssl_verify": true} -%}
+{%- if relay.encryption == 'tls' -%}{%- set _ = smtp_options.update({"ssl": true}) -%}
+{%- else -%}{%- set _ = smtp_options.update({"enable_starttls_auto": true}) -%}{%- endif -%}
+{%- if relay.username -%}{%- set _ = smtp_options.update({"user": relay.username, "password": relay.password}) -%}{%- endif -%}
+{%- set notification = {"sender": relay.sender, "smtp": smtp_options} -%}
+{%- endif -%}
+{%- set day = {"active": true, "timeframes": [["08:00", "17:00"]]} -%}
+{%- set off = {"active": false, "timeframes": [["08:00", "17:00"]]} -%}
+{{ {
+  "fqdn": hostname('helpdesk'),
+  "product_name": "Helpdesk",
+  "organization": config.customer.name,
+  "locale": "de-de",
+  "timezone": config.customer.timezone,
+  "websocket": false,
+  "monitoring_token": secret('helpdesk_monitoring'),
+  "oidc": {"display_name": "Havora-Anmeldung", "identifier": "helpdesk",
+           "issuer": "https://" ~ hostname('sso')},
+  "portal": {"enabled": hd.portal.enabled, "signup": hd.portal.signup},
+  "form": {"enabled": hd.form.enabled},
+  "time_accounting": {"enabled": hd.time_accounting.enabled, "unit": hd.time_accounting.unit,
+                      "types": hd.time_accounting.types},
+  "groups": hd.groups,
+  "calendar": {"name": "Geschäftszeiten", "timezone": config.customer.timezone,
+               "business_hours": {"mon": day, "tue": day, "wed": day, "thu": day, "fri": day,
+                                  "sat": off, "sun": off}},
+  "notification": notification,
+  "ldap": {"host": ldap.host, "port": 10636, "bind_dn": ldap.dn, "bind_pw": ldap.password,
+           "base_dn": ldap.base_dn, "agent_groups": hd.access.agent_groups,
+           "admin_groups": hd.access.admin_groups}
+} | tojson(indent=2) }}
