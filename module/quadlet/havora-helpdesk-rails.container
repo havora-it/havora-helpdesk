@@ -45,6 +45,8 @@ StopTimeout=30
 AutoUpdate=registry
 
 [Service]
+# Sockets von Valkey und Memcached (fehlt das Verzeichnis, scheitert der Start)
+ExecStartPre=mkdir -p %t/havora-helpdesk
 ExecStartPre=rm -f /run/havora-proxy/helpdesk/zammad.sock
 Restart=on-failure
 RestartSec=10s

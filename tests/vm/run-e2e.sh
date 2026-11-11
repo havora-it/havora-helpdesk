@@ -123,6 +123,8 @@ t0=$(date +%s)
 check "havora module enable helpdesk (ein Lauf mit apply)" sut_long "havora module enable helpdesk >/root/enable.txt 2>&1; rc=\$?; grep -v '^  ' /root/enable.txt | tail -8; test \$rc = 0"
 echo "MESSUNG Dauer von module enable helpdesk (mit Image ~1 GB): $(($(date +%s) - t0)) s" >>"$out-messung.txt"
 check "Alle Container healthy (≤ 15 min)" fc wait-healthy "$(now)" 900
+# Diagnose (kein Prüfschritt): Zustand und Journal der Helpdesk-Units
+sut "for u in pod valkey memcached init config rails scheduler; do n=havora-helpdesk-\$u.service; [ \$u = pod ] && n=havora-helpdesk-pod.service; printf '%s %s\\n' \$n \"\$(systemctl --user -M hv-helpdesk@ is-active \$n)\"; done; journalctl -q --no-pager _UID=\$(id -u hv-helpdesk) -u havora-helpdesk-scheduler.service --user-unit havora-helpdesk-scheduler.service -n 40 | cut -c1-220; journalctl -q --no-pager -t helpdesk-scheduler -n 30 | cut -c1-220" 2>&1 | sed 's/^/       Diagnose: /'
 check "Init und Seed: setup-result ohne Abrufe nach außen" sut "python3 -c 'import json; r=json.load(open(\"/srv/hv/helpdesk/state/setup-result.json\")); assert not any(r[\"outbound\"].values()), r; print(\"OK\", r[\"outbound\"])'"
 check "Datasets helpdesk, helpdesk/storage (1M); Dateien 0600 hv-helpdesk" sut "zfs get -H -o value recordsize rpool/hv/helpdesk/storage | grep -qx 1M && for f in zammad.env setup.json valkey.conf; do test \"\$(stat -c '%a %U' /srv/hv/helpdesk/\$f)\" = '600 hv-helpdesk' || exit 1; done"
 check "Socket /run/havora-proxy/helpdesk/zammad.sock (0750 hv-helpdesk:hv-proxy, Socket 666), kein Port 3000/6042/6379/11211" sut "test \"\$(stat -c '%a %U %G' /run/havora-proxy/helpdesk)\" = '750 hv-helpdesk hv-proxy' && test -S /run/havora-proxy/helpdesk/zammad.sock && test \"\$(stat -c '%a' /run/havora-proxy/helpdesk/zammad.sock)\" = 666 && ! ss -Htln | awk '{print \$4}' | grep -qE ':(3000|6042|11211)\$'"
@@ -153,6 +155,7 @@ word="Antwort$(date +%s)"
 check "Antwort per Mail aus dem Dienstpostfach" sut "HELPDESK_ADDR=127.0.0.1 python3 /root/helpdesk-e2e.py mail $word >/dev/null && HELPDESK_ADDR=127.0.0.1 python3 /root/helpdesk-e2e.py reply $word"
 
 echo "== Erreichbarkeit (exposure helpdesk.web, Standard intern)"
+sut "ip netns exec lan curl -sk -m 10 -o /dev/null -w 'lan sso %{http_code}\\n' --resolve sso.$domain:443:172.31.99.1 https://sso.$domain/; ip netns exec lan curl -sk -m 10 -o /dev/null -w 'lan helpdesk %{http_code}\\n' --resolve helpdesk.$domain:443:172.31.99.1 https://helpdesk.$domain/" 2>&1 | sed 's/^/       Diagnose: /'
 check "Intern (LAN 172.31.99.0/24): HTTP 200" hd_lan reach 200
 check "Vom Server selbst: HTTP 200" hd_loc reach 200
 check "Von außen (192.0.2.0/24): HTTP 403" hd_ext reach 403

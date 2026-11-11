@@ -36,6 +36,23 @@ sync_path = args[1] || '/havora-conf/sync.json'
 sync = File.exist?(sync_path) && File.size(sync_path).positive? ? JSON.parse(File.read(sync_path)) : {}
 result = { 'changed' => [], 'time' => Time.now.utc.iso8601 }
 
+# Weicht der gespeicherte Wert vom Soll ab? Vergleicht nur die Schlüssel
+# des Solls (Zammad ergänzt eigene, z. B. in Kanal-Optionen) und ohne
+# Unterschied zwischen Symbol- und String-Schlüsseln bzw. Zahl und Text.
+def differs?(current, wanted)
+  case wanted
+  when Hash
+    return true if !current.respond_to?(:to_h)
+
+    cur = current.to_h.transform_keys(&:to_s)
+    wanted.any? { |k, v| differs?(cur[k.to_s], v) }
+  when Array
+    !current.is_a?(Array) || current.size != wanted.size || wanted.each_with_index.any? { |v, i| differs?(current[i], v) }
+  else
+    current.to_s != wanted.to_s
+  end
+end
+
 def set(name, value, result)
   return if Setting.get(name) == value
 
@@ -74,6 +91,10 @@ OUTBOUND_SETTINGS.each { |name| set(name, '', result) }
 seed_customer = User.find_by(login: 'nicole.braun@zammad.org')
 if seed_customer
   Ticket.where(customer_id: seed_customer.id).find_each(&:destroy!)
+  # Ausstehende Jobs zur Seed-Kundin (Avatar u. a.) liefen sonst mit
+  # DeserializationError in den Scheduler
+  Delayed::Job.where('handler LIKE ?', "%gid://zammad/User/#{seed_customer.id}\n%").delete_all
+  Delayed::Job.where('handler LIKE ?', "%gid://zammad/User/#{seed_customer.id}'%").delete_all
   seed_customer.destroy!
   result['changed'] << 'seed_customer'
 end
@@ -172,7 +193,7 @@ if notification
   outbound = { 'adapter' => 'smtp', 'options' => notification['smtp'] }
   set('notification_sender', notification['sender'], result)
   smtp_channel = channel.find { |c| c.options.dig('outbound', 'adapter') == 'smtp' } || channel.first
-  if smtp_channel.options['outbound'] != outbound || !smtp_channel.active
+  if differs?(smtp_channel.options['outbound'], outbound) || !smtp_channel.active
     smtp_channel.options = { 'outbound' => outbound }
     smtp_channel.active = true
     smtp_channel.save!
@@ -214,11 +235,13 @@ if ldap && group_dns.any?
     'group_filter'         => '(objectClass=group)',
     'group_uid'            => 'dn',
     'group_role_map'       => map,
-    'group_role_recursive' => true,
+    # Je Gruppen-DN: Mitglieder verschachtelter Gruppen mitnehmen
+    # (Ldap::Group erwartet einen Hash, kein true)
+    'group_role_recursive' => map.keys.to_h { |dn| [dn, true] },
     'unassigned_users'     => 'skip_sync',
   }
   source = LdapSource.find_by(name: 'Havora AD') || LdapSource.new(name: 'Havora AD')
-  if source.new_record? || source.preferences.to_h != prefs || !source.active
+  if source.new_record? || differs?(source.preferences, prefs) || !source.active
     source.preferences = prefs
     source.active = true
     source.save!
@@ -252,7 +275,7 @@ if mailbox
   if ch.nil?
     ch = Channel.create!(area: 'Email::Account', group_id: group.id, options: options, active: true)
     result['changed'] << 'mail_channel'
-  elsif ch.options != options || !ch.active
+  elsif differs?(ch.options, options) || !ch.active
     ch.options = options
     ch.active = true
     ch.save!
