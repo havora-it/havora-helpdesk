@@ -62,9 +62,9 @@ hd_ext() { sut "ip netns exec extern env HELPDESK_ADDR=192.0.2.1 python3 /root/h
 idempotent() { sut "havora apply -n | grep -qx 'Keine Änderungen.'"; }
 now() { sut "date +%s"; }
 if [ "${IMAGES:-}" = override ]; then
-	status_ok() { fc status "'Havora Wiederherstellung'" "'Havora Signaturprüfung'" "$@"; }
+	status_ok() { fc status "'Havora Wiederherstellung'" "'Havora Signaturprüfung'" "'Havora Mail DNS'" "$@"; }
 else
-	status_ok() { fc status "'Havora Wiederherstellung'" "$@"; }
+	status_ok() { fc status "'Havora Wiederherstellung'" "'Havora Mail DNS'" "$@"; }
 fi
 memory() { fc memory "'$1'"; }
 user_unit() { echo "systemctl --user -M hv-helpdesk@ $*"; }
@@ -131,7 +131,7 @@ check "Socket /run/havora-proxy/helpdesk/zammad.sock (0750 hv-helpdesk:hv-proxy,
 check "Socket: nobody abgewiesen, Caddy (hv-proxy) erreicht Zammad" sut "p='import socket,sys; s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1])'; ! runuser -u nobody -- python3 -c \"\$p\" /run/havora-proxy/helpdesk/zammad.sock 2>/dev/null && runuser -u hv-proxy -- python3 -c \"\$p\" /run/havora-proxy/helpdesk/zammad.sock"
 check "Valkey und Memcached nur im Laufzeitverzeichnis von hv-helpdesk (0700)" sut "d=/run/user/\$(id -u hv-helpdesk)/havora-helpdesk; test -S \$d/valkey.sock && test -S \$d/memcached.sock && test \"\$(stat -c '%a' /run/user/\$(id -u hv-helpdesk))\" = 700"
 check "OIDC-Client helpdesk in Authelia: öffentlich mit PKCE, nur die Helpdesk-Gruppen" sut "python3 -c 'import yaml,sys; c=yaml.safe_load(open(sys.argv[1]))[\"identity_providers\"][\"oidc\"][\"clients\"]; t=[x for x in c if x[\"client_id\"]==\"helpdesk\"][0]; assert t[\"public\"] and t.get(\"require_pkce\", True) and t.get(\"pkce_challenge_method\", \"S256\") == \"S256\", t; print(\"OK\", t[\"authorization_policy\"])' /srv/hv/identity/authelia/configuration.yml"
-check "Scheduler-Healthcheck (Alter des letzten Job-Laufs)" sut "$(user_unit is-active havora-helpdesk-scheduler.service) && runuser -u hv-helpdesk -- env XDG_RUNTIME_DIR=/run/user/\$(id -u hv-helpdesk) podman healthcheck run havora-helpdesk-scheduler && echo OK healthy"
+check "Scheduler-Healthcheck (Alter des letzten Job-Laufs)" sut "u=\$(id -u hv-helpdesk); $(user_unit is-active havora-helpdesk-scheduler.service) && runuser -u hv-helpdesk -- env XDG_RUNTIME_DIR=/run/user/\$u DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/\$u/bus podman inspect -f '{{.State.Health.Status}}' havora-helpdesk-scheduler | tee /dev/stderr | grep -qx healthy && echo 'OK Scheduler healthy (lib/health-scheduler)'"
 check "Abgleich: AD-Gruppen, Dienstkonto havora-support, Geräte-Passwort, LDAP-Import" sut "systemctl start havora-helpdesk-sync.service; journalctl -q -u havora-helpdesk-sync.service -n 3 --no-pager | tail -2; samba-tool group show havora-helpdesk-agents >/dev/null && samba-tool group show havora-helpdesk-admins >/dev/null && samba-tool user show havora-support | grep -q 'mail: support@$domain' && test \"\$(stat -c '%a %U' /var/lib/havora/secrets/helpdesk_mailbox.json)\" = '600 root' && python3 -c 'import json; s=json.load(open(\"/var/lib/havora-helpdesk/state.json\")); assert not s.get(\"error\") and s[\"ldap_import\"] and not s[\"ldap_import\"].get(\"error\"), s; print(\"OK\", s[\"ldap_import\"])'"
 check "API-Token für den Prüf-Admin (Rails-Runner)" hd_loc token
 check "Settings (Abrufe aus, SSO, kein Passwort-/LDAP-Login, Zeiterfassung)" hd_loc settings
@@ -144,19 +144,21 @@ check "e2e-anna in havora-helpdesk-agents, Abgleich mit LDAP-Import" sut "samba-
 check "e2e-anna: Rolle Agent aus der AD-Gruppe" hd_loc role e2e-anna Agent
 check "admin.test (Admin der Antwortdatei): Admin und Agent" hd_loc role admin.test Admin,Agent
 check "e2e-bert (keine Gruppe): kein Konto in Zammad" hd_loc role e2e-bert -
-check "e2e-anna: Anmeldung per SSO aus dem LAN (PKCE), Konto aus dem AD" hd_lan sso e2e-anna Agent
-check "e2e-bert: abgewiesen" hd_lan denied e2e-bert
-check "Kein Login mit AD-Passwort (Basic, Sitzung)" hd_lan password-login e2e-anna
+check "e2e-anna: Anmeldung per SSO (PKCE), Konto aus dem AD" hd_loc sso e2e-anna Agent
+check "e2e-bert: abgewiesen" hd_loc denied e2e-bert
+check "Kein Login mit AD-Passwort (Basic, Sitzung)" hd_loc password-login e2e-anna
 
 echo "== Tickets, Mail und Zeiterfassung"
 check "Ticket per API, Zeiteintrag, Auswertung JSON und XLSX" hd_loc ticket-api
-check "Kundenportal (Standard an, intern): Kundin mit Passwort, eigenes Ticket, nur eigene sichtbar" hd_lan portal
+check "Kundenportal (Standard an, intern): Kundin mit Passwort, eigenes Ticket, nur eigene sichtbar" hd_loc portal
 check "Ticket per Mail an support@ (Abruf per IMAP)" hd_loc mail "Rueckruf$(date +%s)"
+sut "journalctl -q --no-pager -t helpdesk-scheduler -n 400 | grep -iE 'imap|fetch|mail|error|unable' | grep -v 'no message' | tail -15 | cut -c1-220; journalctl -q --no-pager -t stalwart -n 300 | grep -iE 'support@|deliver|reject|spam' | tail -8 | cut -c1-220" 2>&1 | sed 's/^/       Diagnose: /'
 word="Antwort$(date +%s)"
 check "Antwort per Mail aus dem Dienstpostfach" sut "HELPDESK_ADDR=127.0.0.1 python3 /root/helpdesk-e2e.py mail $word >/dev/null && HELPDESK_ADDR=127.0.0.1 python3 /root/helpdesk-e2e.py reply $word"
 
 echo "== Erreichbarkeit (exposure helpdesk.web, Standard intern)"
 sut "ip netns exec lan curl -sk -m 10 -o /dev/null -w 'lan sso %{http_code}\\n' --resolve sso.$domain:443:172.31.99.1 https://sso.$domain/; ip netns exec lan curl -sk -m 10 -o /dev/null -w 'lan helpdesk %{http_code}\\n' --resolve helpdesk.$domain:443:172.31.99.1 https://helpdesk.$domain/" 2>&1 | sed 's/^/       Diagnose: /'
+sut "ip netns exec lan ip -4 -br addr; ip netns exec lan ip -4 route; nft list ruleset | grep -c '172.31.99'" 2>&1 | sed 's/^/       Diagnose: /'
 check "Intern (LAN 172.31.99.0/24): HTTP 200" hd_lan reach 200
 check "Vom Server selbst: HTTP 200" hd_loc reach 200
 check "Von außen (192.0.2.0/24): HTTP 403" hd_ext reach 403

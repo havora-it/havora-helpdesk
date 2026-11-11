@@ -144,13 +144,14 @@ puts JSON.generate(%w[image_backend geo_ip_backend geo_location_backend geo_cale
     bad = {k: v for k, v in out.items() if k.endswith("_backend") and k != "websocket_backend" and v}
     if bad:
         fail(f"Abrufe nach außen an: {bad}")
-    want = {"auth_openid_connect": True, "user_show_password_login": False, "auth_ldap": {},
+    # Passwort-Login nur für Kundenkonten des Portals (Standard an)
+    want = {"auth_openid_connect": True, "user_show_password_login": True, "auth_ldap": {},
             "time_accounting": True, "websocket_backend": "ajax", "es_url": "",
             "auth_third_party_no_create_user": True, "ldap_integration": True}
     wrong = {k: (out.get(k), v) for k, v in want.items() if out.get(k) != v}
     if wrong:
         fail(f"Settings falsch (ist, soll): {wrong}")
-    print("OK Settings: Abrufe nach außen leer, OIDC an, ohne Passwort- und LDAP-Login, Zeiterfassung an, "
+    print("OK Settings: Abrufe nach außen leer, OIDC an, kein LDAP-Login, Passwort nur fürs Portal, Zeiterfassung an, "
           "ohne Elasticsearch, AJAX statt Websocket")
 
 
