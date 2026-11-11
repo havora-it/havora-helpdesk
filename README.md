@@ -37,8 +37,9 @@ Pod `havora-helpdesk` des Dienstnutzers `hv-helpdesk` (rootless, read-only):
   Agent). Gesperrte AD-Konten deaktiviert der nächste Import (stündlich).
 - Kein Login mit dem AD-Passwort an Authelia vorbei (`auth_ldap` leer), kein
   Anlegen von Konten über OIDC.
-- Passwort-Login nur mit Kundenportal (`helpdesk.portal.enabled`) für
-  Kundenkonten.
+- Passwort-Login nur für Kundenkonten des Kundenportals
+  (`helpdesk.portal.enabled`, Standard an); Agenten haben kein lokales
+  Passwort.
 
 ## Mail, Formular, Portal
 
@@ -47,8 +48,12 @@ Pod `havora-helpdesk` des Dienstnutzers `hv-helpdesk` (rootless, read-only):
   holt per IMAP ab und antwortet per Submission aus diesem Postfach.
 - Benachrichtigungen an Agenten gehen über `smtp()` (Konto
   `havora-smtp-helpdesk`).
-- Erreichbarkeit (ADR 0042): `helpdesk.web` (Oberfläche, Portal) und
-  `helpdesk.form` (nur die Formularpfade) sind beide Standard intern.
+- Kundenportal (Standard an): Kunden mit eigenem Konto sehen und
+  erstellen ihre Tickets; Selbstregistrierung nur mit
+  `helpdesk.portal.signup`.
+- Erreichbarkeit (ADR 0042): `helpdesk.web` (Oberfläche und Portal unter
+  demselben Namen) und `helpdesk.form` (nur die Formularpfade) sind beide
+  Standard intern, öffentlich per `havora exposure set`.
 
 ## Keine Abrufe nach außen
 

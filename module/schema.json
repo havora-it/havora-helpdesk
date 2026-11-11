@@ -78,8 +78,8 @@
           "properties": {
             "enabled": {
               "type": "boolean",
-              "default": false,
-              "description": "Kundenportal: Kunden melden sich mit eigenem Zammad-Konto (Passwort) an und sehen bzw. erstellen ihre Tickets. Öffentlich nur mit havora exposure set helpdesk.web public"
+              "default": true,
+              "description": "Kundenportal (Muss-Kriterium, Thorsten 2026-11-11): Kunden melden sich mit eigenem Zammad-Konto (Passwort) an und sehen bzw. erstellen ihre Tickets. Erreichbar wie die Oberfläche: Standard intern, öffentlich mit havora exposure set helpdesk.web public. Konten legt ein Agent an (Kunde, Passwort per Einladung bzw. „Passwort vergessen“), mit signup auch die Kunden selbst"
             },
             "signup": {
               "type": "boolean",

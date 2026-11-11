@@ -150,6 +150,7 @@ check "Kein Login mit AD-Passwort (Basic, Sitzung)" hd_lan password-login e2e-an
 
 echo "== Tickets, Mail und Zeiterfassung"
 check "Ticket per API, Zeiteintrag, Auswertung JSON und XLSX" hd_loc ticket-api
+check "Kundenportal (Standard an, intern): Kundin mit Passwort, eigenes Ticket, nur eigene sichtbar" hd_lan portal
 check "Ticket per Mail an support@ (Abruf per IMAP)" hd_loc mail "Rueckruf$(date +%s)"
 word="Antwort$(date +%s)"
 check "Antwort per Mail aus dem Dienstpostfach" sut "HELPDESK_ADDR=127.0.0.1 python3 /root/helpdesk-e2e.py mail $word >/dev/null && HELPDESK_ADDR=127.0.0.1 python3 /root/helpdesk-e2e.py reply $word"

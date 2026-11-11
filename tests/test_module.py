@@ -86,7 +86,8 @@ def test_schema_defaults_valid():
     jsonschema.validate({"helpdesk": cfg["helpdesk"]}, SCHEMA)
     hd = cfg["helpdesk"]
     assert hd["access"] == {"agent_groups": ["havora-helpdesk-agents"], "admin_groups": ["havora-helpdesk-admins"]}
-    assert hd["portal"] == {"enabled": False, "signup": False} and hd["form"] == {"enabled": False}
+    # Kundenportal an (Muss-Kriterium), erreichbar wie die Oberfläche (Standard intern)
+    assert hd["portal"] == {"enabled": True, "signup": False} and hd["form"] == {"enabled": False}
     assert hd["time_accounting"]["enabled"] is True and hd["mail"]["address"] == "support"
 
 
@@ -135,7 +136,7 @@ def test_setup_json():
                          "user": "havora-smtp-helpdesk@muster.de", "password": 'Pw"0rd: #x'}
     assert s["time_accounting"] == {"enabled": True, "unit": "minute",
                                     "types": ["Support", "Fernwartung", "Vor Ort", "Telefon"]}
-    assert s["portal"] == {"enabled": False, "signup": False} and s["groups"] == ["Support"]
+    assert s["portal"] == {"enabled": True, "signup": False} and s["groups"] == ["Support"]
     assert s["calendar"]["business_hours"]["sat"]["active"] is False
 
 

@@ -305,6 +305,33 @@ def step_ticket_api():
     print(f"OK Auswertung je Ticket und Kunde (JSON) und XLSX-Export ({len(data)} Bytes)")
 
 
+def step_portal():
+    """Kundenportal: Kundenkonto mit Passwort (vom Agenten angelegt), Anmeldung, eigenes Ticket, fremde nicht sichtbar."""
+    email_addr = f"portal-{secrets.token_hex(4)}@e2e-extern.example.net"
+    password = "Portal-" + secrets.token_urlsafe(12)
+    api("POST", "/api/v1/users", {"firstname": "Portal", "lastname": "Kundin", "email": email_addr,
+                                  "login": email_addr, "password": password, "roles": ["Customer"]}, expect=201)
+    browser = Browser()
+    _, headers, _ = browser.request("GET", url("/api/v1/signshow"))
+    status, _, data = browser.request("POST", url("/api/v1/signin"),
+                                      {"username": email_addr, "password": password, "fingerprint": "e2e-portal"},
+                                      {"X-CSRF-Token": headers.get("csrf-token", "")})
+    if status not in (200, 201):
+        fail(f"Anmeldung im Kundenportal: HTTP {status} {data[:200]!r}")
+    _, headers, _ = browser.request("GET", url("/api/v1/signshow"))
+    csrf = {"X-CSRF-Token": headers.get("csrf-token", "")}
+    ticket = browser.json("POST", url("/api/v1/tickets"), {
+        "title": "Portal-Anfrage", "group": "Support",
+        "article": {"subject": "Portal-Anfrage", "body": "Bitte melden", "type": "web", "internal": False}},
+        expect=201, headers=csrf)
+    status, _, data = browser.request("GET", url("/api/v1/tickets?expand=true"), headers=csrf)
+    tickets = json.loads(data) if status == 200 else []
+    titles = {t.get("title") for t in tickets}
+    if "Portal-Anfrage" not in titles or "E2E Drucker" in titles:
+        fail(f"Portal sieht falsche Tickets: {sorted(titles)}")
+    print(f"OK Kundenportal ({ADDR}): Kundin angemeldet, Ticket {ticket['number']} angelegt, sieht nur eigene Tickets")
+
+
 def imap_box(box, password):
     class Imap(imaplib.IMAP4_SSL):
         def _create_socket(self, timeout):
@@ -408,6 +435,7 @@ def main():
         "denied": step_denied,
         "password-login": step_password_login,
         "ticket-api": step_ticket_api,
+        "portal": step_portal,
         "mail": step_mail,
         "reply": step_reply,
         "reach": step_reach,

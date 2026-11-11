@@ -11,8 +11,8 @@ havora-helpdesk (0.1.0) unstable; urgency=medium
     PKCE), Agenten und Admins aus AD-Gruppen (LDAP-Import mit
     Rollenzuordnung), kein Login mit AD-Passwort. Tickets per Mail über
     ein Dienstpostfach in havora-mail (IMAP/Submission),
-    Benachrichtigungen über smtp(). Zeiterfassung an. Formular und
-    Kundenportal optional (exposure helpdesk.web und helpdesk.form,
-    Standard intern). Ohne Elasticsearch. Statusprüfung, Abgleich-Timer.
+    Benachrichtigungen über smtp(). Zeiterfassung an. Kundenportal an,
+    Webformular per Schalter; beide Standard intern, optional öffentlich
+    (exposure helpdesk.web und helpdesk.form). Ohne Elasticsearch. Statusprüfung, Abgleich-Timer.
 
  -- Thorsten Spille <thorsten.spille@gmail.com>  Wed, 11 Nov 2026 03:00:00 +0100

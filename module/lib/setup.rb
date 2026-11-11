@@ -174,6 +174,9 @@ if access != wanted
   result['changed'] << 'role_agent_groups'
 end
 
+# Kundenportal: Kunden legen Tickets in den Gruppen des Moduls an
+set('customer_ticket_create_group_ids', groups.map(&:id), result) if portal['enabled']
+
 form = spec['form']
 set('form_ticket_create', form['enabled'], result)
 set('form_ticket_create_group_id', groups.first.id, result)
