@@ -138,8 +138,10 @@ check "Settings (Abrufe aus, SSO, kein Passwort-/LDAP-Login, Zeiterfassung)" hd_
 
 echo "== Rollen aus AD-Gruppen und Anmeldung per SSO"
 check "AD-Nutzer e2e-anna, e2e-bert, mit Mailadresse" id_e2e users
-check "TOTP für e2e-anna (Code per Mail an den Test-SMTP)" id_e2e totp
-check "TOTP für e2e-bert" sh -c "ssh $ssh_opts root@$ip 'python3 /root/identity-e2e.py totp-bert' || { sleep 20; ssh $ssh_opts root@$ip 'python3 /root/identity-e2e.py totp-bert'; }"
+# Authelia startet nach dem neuen OIDC-Client neu (Socket kurz weg): erst warten
+check "Alle Container healthy vor den SSO-Schritten" fc wait-healthy "$(now)" 600
+check "TOTP für e2e-anna (Code per Mail an den Test-SMTP)" sh -c "ssh $ssh_opts root@$ip 'python3 /root/identity-e2e.py totp' || { sleep 30; ssh $ssh_opts root@$ip 'python3 /root/identity-e2e.py totp'; }"
+check "TOTP für e2e-bert" sh -c "ssh $ssh_opts root@$ip 'python3 /root/identity-e2e.py totp-bert' || { sleep 30; ssh $ssh_opts root@$ip 'python3 /root/identity-e2e.py totp-bert'; }"
 check "e2e-anna in havora-helpdesk-agents, Abgleich mit LDAP-Import" sut "samba-tool group addmembers havora-helpdesk-agents e2e-anna && systemctl start havora-helpdesk-sync.service; HAVORA_CORE_LIB=/usr/share/havora-core /usr/share/havora/modules/helpdesk/bin/sync --force | tail -1"
 check "e2e-anna: Rolle Agent aus der AD-Gruppe" hd_loc role e2e-anna Agent
 check "admin.test (Admin der Antwortdatei): Admin und Agent" hd_loc role admin.test Admin,Agent

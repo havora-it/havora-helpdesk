@@ -345,9 +345,10 @@ def imap_box(box, password):
 
 
 def find_ticket(word):
-    found = api("GET", f"/api/v1/tickets/search?query={urllib.parse.quote(word)}&limit=5")
-    tickets = found.get("assets", {}).get("Ticket", {}) if isinstance(found, dict) else {}
-    return next(iter(tickets.values()), None)
+    """Ticket mit word im Titel unter den neuesten 50 (ohne Suchindex; die Suche
+    fand das Mail-Ticket im E2E nicht, obwohl Zammad es angelegt hatte)."""
+    tickets = api("GET", "/api/v1/tickets?per_page=50&page=1&sort_by=id&order_by=desc")
+    return next((t for t in tickets if word in (t.get("title") or "")), None)
 
 
 def step_mail(word):
