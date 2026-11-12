@@ -1,0 +1,44 @@
+{%- set groups = config.helpdesk.access.agent_groups + config.helpdesk.access.admin_groups -%}
+# Von havora verwaltet (Modul helpdesk) – nicht von Hand ändern.
+# Helpdesk (Zammad). Oberfläche Standard intern (exposure helpdesk.web,
+# ADR 0042). Ist nur das Formular öffentlich (helpdesk.form), bleiben alle
+# anderen Pfade intern (havora-only-internal). Puma lauscht nur auf dem
+# Unix-Socket (ADR 0037); X-Forwarded-For setzt Caddy.
+{{ hostname('helpdesk') }} {
+	import havora-{{ visibility('helpdesk') }}
+	# Authelia weist Konten außerhalb der Gruppen mit access_denied ab
+	@helpdesk_denied {
+		path /auth/openid_connect/callback
+		query error=access_denied
+	}
+	handle @helpdesk_denied {
+		header Content-Type "text/html; charset=utf-8"
+		header Cache-Control "no-store"
+		respond 403 {
+			body `<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kein Zugang zum Helpdesk</title></head>
+<body style="font-family: sans-serif; max-width: 36em; margin: 3em auto; padding: 0 1em; line-height: 1.5">
+<h1>Kein Zugang zum Helpdesk</h1>
+<p>Die Anmeldung wurde abgelehnt oder abgebrochen. Zugang haben nur Mitglieder der Gruppen
+{{ groups | join(", ") }}. Ihr Konto gehört zu keiner davon.</p>
+<p><a href="https://{{ hostname('sso') }}/logout?rd=https://{{ hostname('helpdesk') }}/">Abmelden und mit einem anderen Konto anmelden</a></p>
+</body></html>`
+		}
+	}
+{%- if exposure('helpdesk.web') != 'public' and exposure('helpdesk.form') == 'public' %}
+	# Nur das Webformular öffentlich
+	@helpdesk_form path /api/v1/form_config /api/v1/form_submit /assets/form/*
+	handle @helpdesk_form {
+		reverse_proxy unix//run/havora-proxy/helpdesk/zammad.sock
+	}
+	handle {
+		import havora-only-internal
+		reverse_proxy unix//run/havora-proxy/helpdesk/zammad.sock
+	}
+{%- else %}
+	handle {
+		reverse_proxy unix//run/havora-proxy/helpdesk/zammad.sock
+	}
+{%- endif %}
+}

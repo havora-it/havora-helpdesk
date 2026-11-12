@@ -1,0 +1,42 @@
+# Einstellungen erneut anwenden (lib/setup.rb --no-seed), ohne Rails neu zu
+# starten: nach Änderung von %h/setup.json (havora apply) bzw. %h/sync.json
+# (bin/sync: Gruppen-DNs, Dienstpostfach, danach LDAP-Import). Nach init.
+[Unit]
+Description=Havora: Helpdesk – Einstellungen anwenden (einmalig)
+Requires=havora-helpdesk-init.service
+After=havora-helpdesk-init.service
+ConditionPathIsMountPoint=%h/storage
+
+[Container]
+Image=registry.havora-it.de/havora-helpdesk/zammad:7.2
+ContainerName=havora-helpdesk-config
+Pod=havora-helpdesk.pod
+User=0:0
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=all
+# Laufzeitdateien von Rails; Logs gehen nach stdout (journald)
+Tmpfs=/opt/zammad/tmp
+Tmpfs=/opt/zammad/log
+Tmpfs=/tmp
+EnvironmentFile=%h/zammad.env
+# Sockets von Valkey und Memcached
+Volume=%t/havora-helpdesk:/run/havora-helpdesk
+Volume=%h/storage:/opt/zammad/storage
+# CAs des Hosts und des DC (bin/sync), SSL_CERT_FILE in zammad.env
+Volume=%h/tls:/etc/havora/tls:ro
+Volume=/usr/share/havora/modules/helpdesk/lib:/havora:ro
+Volume=%h/setup.json:/havora-conf/setup.json:ro
+Volume=%h/sync.json:/havora-conf/sync.json:ro
+Volume=%h/state:/havora-state
+LogDriver=journald
+LogOpt=tag=helpdesk-config
+Exec=bundle exec rails r /havora/setup.rb --no-seed /havora-conf/setup.json /havora-conf/sync.json
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=/usr/share/havora/modules/helpdesk/lib/prepare %h
+TimeoutStartSec=900
+MemoryHigh=896M
+MemoryMax=1280M

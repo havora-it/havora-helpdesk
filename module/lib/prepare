@@ -1,0 +1,14 @@
+#!/bin/sh
+# Vor den Einmal-Containern (ExecStartPre, als hv-helpdesk): Verzeichnisse
+# und Platzhalter, die der Abgleich (bin/sync, root) später füllt.
+# $1: Home von hv-helpdesk
+set -eu
+home=${1:?Home fehlt}
+mkdir -p "$home/state" "$home/tls"
+# Ergebnis des Abgleichs (Gruppen-DNs, Dienstpostfach); leer bis zum ersten Lauf
+[ -e "$home/sync.json" ] || : > "$home/sync.json"
+# CAs: bis der Abgleich die CA des DC dazulegt, nur die des Hosts
+if [ ! -s "$home/tls/ca-bundle.pem" ]; then
+	cp /etc/ssl/certs/ca-certificates.crt "$home/tls/ca-bundle.pem.tmp"
+	mv "$home/tls/ca-bundle.pem.tmp" "$home/tls/ca-bundle.pem"
+fi

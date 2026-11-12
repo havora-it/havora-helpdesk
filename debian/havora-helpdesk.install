@@ -1,0 +1,2 @@
+module/* usr/share/havora/modules/helpdesk
+share/tmpfiles/havora-helpdesk.conf usr/lib/tmpfiles.d

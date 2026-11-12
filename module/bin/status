@@ -1,0 +1,130 @@
+#!/usr/bin/python3 -I
+"""Dienst „Helpdesk“ für havora status (module.yaml: status_checks).
+
+Eine Zeile im Format des Checkmk-Local-Checks ohne Präfix:
+<zustand> "<name>" <metriken> <text>. Nur lesend.
+
+Geprüft:
+- Rails und Scheduler aktiv (systemd des Dienstnutzers hv-helpdesk);
+- Zammads eigene Prüfung /api/v1/monitoring/health_check über den
+  Unix-Socket (Scheduler, Mailkanäle, LDAP-Import, Warteschlangen), mit dem
+  Token aus %h/setup.json;
+- keine Abrufe nach außen (Settings *_backend leer, setup-result.json);
+- Stand des Abgleichs (/var/lib/havora-helpdesk/state.json).
+Hinweis „Testmodul“ immer im Text.
+
+Umgebung für Tests: HAVORA_HELPDESK_SOCKET, HAVORA_HELPDESK_HOME,
+HAVORA_HELPDESK_STATE, HAVORA_HELPDESK_UNIT_STATE (ersetzt systemd).
+"""
+import http.client
+import json
+import os
+import socket
+import subprocess
+import urllib.parse
+from pathlib import Path
+
+OK, WARN, CRIT = 0, 1, 2
+SOCKET = os.environ.get("HAVORA_HELPDESK_SOCKET") or "/run/havora-proxy/helpdesk/zammad.sock"
+HOME = Path(os.environ.get("HAVORA_HELPDESK_HOME") or "/srv/hv/helpdesk")
+STATE = Path(os.environ.get("HAVORA_HELPDESK_STATE") or "/var/lib/havora-helpdesk/state.json")
+UNITS = ("havora-helpdesk-rails.service", "havora-helpdesk-scheduler.service")
+USER = "hv-helpdesk"
+NAME = "Helpdesk"
+
+
+def line(state, text):
+    # Zeilenumbrüche würden weitere Dienste vortäuschen
+    print(f'{state} "{NAME}" - {" ".join(str(text).split())}')
+
+
+def unit_state(unit):
+    forced = os.environ.get("HAVORA_HELPDESK_UNIT_STATE")
+    if forced:
+        return forced
+    try:
+        done = subprocess.run(["systemctl", "--user", "-M", f"{USER}@", "show", "-P", "ActiveState", unit],
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return f"unbekannt ({e})"
+    return done.stdout.strip() or f"unbekannt ({' '.join(done.stderr.split())[:80]})"
+
+
+class UnixConnection(http.client.HTTPConnection):
+    """HTTP über den Unix-Socket von Puma."""
+
+    def __init__(self, path, timeout):
+        super().__init__("localhost", timeout=timeout)
+        self.path = path
+
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(self.path)
+
+
+def read_json(path):
+    try:
+        return json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def health(token):
+    conn = UnixConnection(SOCKET, timeout=20)
+    try:
+        query = urllib.parse.urlencode({"token": token})
+        conn.request("GET", f"/api/v1/monitoring/health_check?{query}",
+                     headers={"Host": "localhost", "X-Forwarded-Proto": "https"})
+        response = conn.getresponse()
+        body = response.read(200000)
+        if response.status != 200:
+            raise ValueError(f"HTTP {response.status}")
+        return json.loads(body)
+    finally:
+        conn.close()
+
+
+def main():
+    for unit in UNITS:
+        state = unit_state(unit)
+        if state != "active":
+            line(CRIT, f"{unit} nicht aktiv ({state}); Testmodul")
+            return
+    setup = read_json(HOME / "setup.json") or {}
+    token = setup.get("monitoring_token")
+    if not token:
+        line(WARN, f"kein Monitoring-Token in {HOME / 'setup.json'}; Testmodul")
+        return
+    try:
+        data = health(token)
+    except (OSError, ValueError) as e:
+        line(CRIT, f"Zammad antwortet nicht über {SOCKET} ({e}); Testmodul")
+        return
+    problems, state = [], OK
+    if not data.get("healthy"):
+        state = CRIT
+        problems.append("Zammad meldet: " + "; ".join(str(i) for i in data.get("issues") or [])[:300])
+    result = read_json(HOME / "state/setup-result.json") or {}
+    outbound = result.get("outbound") or {}
+    if any(outbound.values()):
+        state = CRIT
+        problems.append("Abrufe nach außen eingeschaltet: " + ", ".join(k for k, v in outbound.items() if v))
+    sync = read_json(STATE)
+    if sync is None:
+        state = max(state, WARN)
+        problems.append("Abgleich noch nicht gelaufen")
+    elif sync.get("error"):
+        state = max(state, WARN)
+        problems.append(f"Abgleich: {sync['error']}"[:300])
+    elif (sync.get("ldap_import") or {}).get("error"):
+        state = max(state, WARN)
+        problems.append(f"LDAP-Import: {sync['ldap_import']['error']}"[:300])
+    if problems:
+        line(state, "; ".join(problems) + "; Testmodul")
+    else:
+        line(OK, "Zammad läuft, Agenten aus dem AD, keine Abrufe nach außen; Testmodul (nur havora-testing)")
+
+
+if __name__ == "__main__":
+    main()

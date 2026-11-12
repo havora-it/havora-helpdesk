@@ -1,0 +1,40 @@
+# Cache von Zammad (Rails-Cache). Ohne Memcached nähme jeder Container
+# seinen eigenen Datei-Cache in tmp/. Nur Unix-Socket im
+# Laufzeitverzeichnis von hv-helpdesk (0700), kein Port.
+[Unit]
+Description=Havora: Helpdesk – Memcached
+
+[Container]
+Image=registry.havora-it.de/havora-helpdesk/memcached:1.6
+ContainerName=havora-helpdesk-memcached
+Pod=havora-helpdesk.pod
+User=0:0
+Exec=memcached -u root -s /run/havora-helpdesk/memcached.sock -a 0700 -m 64
+Volume=%t/havora-helpdesk:/run/havora-helpdesk
+Volume=/usr/share/havora/modules/helpdesk/lib:/havora:ro
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=all
+LogDriver=journald
+LogOpt=tag=helpdesk-memcached
+# Kein nc im Image: Perl spricht den Socket an (lib/health-memcached)
+HealthCmd=["/havora/health-memcached"]
+HealthInterval=60s
+HealthTimeout=10s
+HealthStartPeriod=30s
+HealthRetries=3
+Notify=healthy
+HealthOnFailure=kill
+AutoUpdate=registry
+
+[Service]
+ExecStartPre=mkdir -p %t/havora-helpdesk
+ExecStartPre=rm -f %t/havora-helpdesk/memcached.sock
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=300
+MemoryHigh=96M
+MemoryMax=128M
+
+[Install]
+WantedBy=default.target

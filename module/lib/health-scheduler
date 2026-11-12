@@ -1,0 +1,13 @@
+#!/bin/sh
+# Healthcheck des Schedulers (Zammad hat keinen): Der Hintergrunddienst
+# trägt bei jedem Lauf eines Jobs last_run ein; „Check channels“ läuft alle
+# 30 s. Gesund, wenn der jüngste Lauf höchstens 5 min alt ist. Verbindung
+# wie Zammad aus POSTGRESQL_* (zammad.env). last_run speichert Rails ohne
+# Zeitzone in UTC; PGTZ=UTC, sonst rechnet PostgreSQL mit der Zeitzone des
+# Servers und der Abstand wäre um den UTC-Versatz falsch (VM-E2E: nie
+# healthy unter Europe/Berlin).
+set -eu
+PGPASSWORD=$POSTGRESQL_PASS PGCONNECT_TIMEOUT=10 PGTZ=UTC psql -h "$POSTGRESQL_HOST" -p "$POSTGRESQL_PORT" \
+	-U "$POSTGRESQL_USER" -d "$POSTGRESQL_DB" -tAc \
+	"select coalesce(extract(epoch from now() - max(last_run)) < 300, false) from schedulers where active" \
+	| grep -qx t

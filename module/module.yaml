@@ -1,0 +1,183 @@
+# Helpdesk/Ticketsystem (Paket havora-helpdesk) auf Basis von Zammad
+# (github.com/zammad/zammad, AGPL-3.0): Tickets aus Mail, Webformular und
+# Kundenportal, Zeiterfassung je Ticket mit Monatsauswertung, SLAs,
+# Wissensdatenbank. Rootless im Pod havora-helpdesk des Dienstnutzers
+# hv-helpdesk: Rails (Puma), Scheduler (Hintergrundjobs), eigenes Valkey und
+# Memcached, Einrichtung im Einmal-Container (Migration, Seed, Settings).
+#
+# NUR HAVORA-TESTING (Thorsten, 2026-11-11: optionales Modul, vorerst
+# Testmodul): Paketfeld Havora-Channel: testing (debian/control),
+# freehold-ci publish verweigert damit jedes andere Repository. Kein
+# Eintrag in havora-base bzw. einem anderen Metapaket.
+#
+# Detailentscheidungen nach den Empfehlungen der Prüfung
+# (.koordinator/uebergaben/pruefung-zammad-modul.md), bis Thorsten sie
+# bestätigt: ohne Elasticsearch, eigenes Valkey im Modul, Agenten-UI intern
+# (exposure helpdesk.web), Formular als eigener Dienst (helpdesk.form,
+# Standard intern), Agentenrollen aus AD-Gruppen (LDAP-Abgleich),
+# „Powered by Zammad“ bleibt, Zeiterfassung an.
+#
+# Kein Abruf nach außen: Avatar-Suche (images.zammad.com, schickte jede
+# Mailadresse), GeoIP/Kalender (geo.zammad.com) und Geokodierung
+# (Nominatim) sind schon während des Seeds abgeschaltet (lib/setup.rb),
+# die Namen zeigen im Pod zusätzlich auf 127.0.0.1.
+name: helpdesk
+package: havora-helpdesk
+# Zusatzmodul: havora module enable helpdesk
+tier: optional
+user: hv-helpdesk
+datasets:
+  # Home: Einstellungen, Podman-Speicher (Image ~1 GB), Zustand
+  - name: helpdesk
+  # Anhänge (storage_provider File statt in der Datenbank): ganze Dateien
+  - name: helpdesk/storage
+    properties: {recordsize: 1M}
+# identity: Authelia (SSO), AD (LDAP-Abgleich der Agenten); proxy:
+# helpdesk.<domain>; db: PostgreSQL (havora-postgres)
+requires: [host, identity, proxy, db]
+# Lesekonto havora-ldap-helpdesk für den LDAP-Abgleich (AD-Gruppe → Rolle)
+ldap_accounts:
+  - name: helpdesk
+# Dienstpostfach (bin/sync legt es mit havora-mail an): nur der
+# Standardname support; eine andere Adresse braucht ein ad_accounts aus der
+# Antwortdatei (offen, havora-core, wie havora-dms)
+ad_accounts: [havora-support]
+oidc_clients:
+  # Zammad kann nur einen öffentlichen Client mit PKCE (kein Secret,
+  # lib/omni_auth/strategies/oidc_database.rb). Nur Agenten und Admins;
+  # Konten legt nur der LDAP-Abgleich an (auth_third_party_no_create_user)
+  - id: helpdesk
+    name: Helpdesk
+    public: true
+    redirect_uris: ["https://{{ hostname('helpdesk') }}/auth/openid_connect/callback"]
+    scopes: [openid, profile, email]
+    allowed_groups: "config.helpdesk.access.agent_groups + config.helpdesk.access.admin_groups"
+databases: [helpdesk]
+secrets:
+  # Passwort des eigenen Valkey (requirepass); Rotation startet den Pod neu
+  - {name: helpdesk_valkey, type: password, rotate: restart}
+  # Token für /api/v1/monitoring/health_check (bin/status)
+  - {name: helpdesk_monitoring, type: token, rotate: restart}
+# Geräte-Passwort des Dienstpostfachs (bin/sync, havora-mail
+# device-password) unter /var/lib/havora/secrets/helpdesk_mailbox.json
+runtime_secrets: [helpdesk_mailbox]
+healthchecks: [havora-helpdesk-valkey, havora-helpdesk-memcached, havora-helpdesk-rails, havora-helpdesk-scheduler]
+status_checks:
+  - run: bin/status
+# Benachrichtigungen an Agenten: mit havora-mail über Stalwart (Konto
+# havora-smtp-helpdesk), sonst über den Abschnitt smtp. Antworten an Kunden
+# gehen über das Dienstpostfach selbst (Mailkanal)
+smtp:
+  name: Helpdesk
+# Erreichbarkeit (ADR 0042): Oberfläche Standard intern; das Formular
+# (helpdesk.form) kann allein öffentlich werden, dann bleibt alles außer
+# den Formularpfaden intern (Template)
+exposure:
+  - id: web
+    class: optional
+    default: internal
+    hostnames: [helpdesk]
+    needs: [identity.sso]
+    label: {de: Helpdesk (Agenten und Kundenportal), en: Helpdesk (agents and customer portal)}
+    reason:
+      de: Tickets von unterwegs bearbeiten bzw. Kundenportal für Kunden
+      en: Work on tickets on the road or customer portal for customers
+    if_internal:
+      de: Helpdesk nur im Büro bzw. über VPN; Kunden erreichen ihn nur per Mail.
+      en: Helpdesk only in the office or via VPN; customers reach it only by mail.
+  - id: form
+    class: optional
+    default: internal
+    when: "config.helpdesk.form.enabled"
+    hostnames: [helpdesk]
+    label: {de: Helpdesk-Webformular, en: Helpdesk web form}
+    reason:
+      de: Kunden melden Anliegen über ein Formular auf der Website
+      en: Customers report issues via a form on the website
+    if_internal:
+      de: Das Formular funktioniert nur im Büro bzw. über VPN.
+      en: The form only works in the office or via VPN.
+    paths:
+      - path: /api/v1/form_config
+        zone: public
+        reason: {de: Formular (Einstellungen), en: Form (settings)}
+      - path: /api/v1/form_submit
+        zone: public
+        reason: {de: Formular (Absenden), en: Form (submit)}
+      - path: /assets/form/
+        zone: public
+        reason: {de: Formular (Skript), en: Form (script)}
+notices:
+  - when: "true"
+    level: info
+    path: helpdesk
+    message: >-
+      Helpdesk (Zammad) ist ein Testmodul (nur havora-testing), etwa 1,2 GB
+      RAM. Agenten und Admins kommen aus den AD-Gruppen in
+      helpdesk.access (legt der Abgleich an)
+  - when: "config.helpdesk.mail.enabled and config.mail is not defined"
+    level: info
+    path: helpdesk/mail
+    message: >-
+      Tickets per Mail brauchen havora-mail (Dienstpostfach auf diesem
+      Server); ohne havora-mail nur Formular und Portal. Ein fremdes
+      Postfach trägt der Admin in Zammad selbst ein
+  - when: "smtp() is none"
+    path: smtp
+    message: >-
+      kein SMTP-Relay angegeben: der Helpdesk verschickt keine
+      Benachrichtigungen an Agenten. Relay im Abschnitt smtp eintragen (oder
+      havora-mail aktivieren)
+portal:
+  - id: helpdesk
+    title: {de: Helpdesk, en: Helpdesk}
+    description:
+      de: Tickets, Kundenanfragen und Zeiterfassung (Zammad, Testmodul)
+      en: Tickets, customer requests and time tracking (Zammad, test module)
+    host: helpdesk
+    icon: link
+    order: 56
+files:
+  # Verbindungen (Datenbank, Valkey, Memcached) als Umgebung der Container
+  - template: zammad.env.j2
+    dest: "{{ home }}/zammad.env"
+    mode: "0600"
+    owner: hv-helpdesk
+    reload: [havora-helpdesk-rails.service, havora-helpdesk-scheduler.service]
+    restart: true
+  - template: valkey.conf.j2
+    dest: "{{ home }}/valkey.conf"
+    mode: "0600"
+    owner: hv-helpdesk
+    reload: [havora-helpdesk-valkey.service]
+    restart: true
+  # Sollzustand für lib/setup.rb (Einstellungen, SSO, LDAP, SMTP); der
+  # Einmal-Container havora-helpdesk-config wendet ihn an
+  - template: setup.json.j2
+    dest: "{{ home }}/setup.json"
+    mode: "0600"
+    owner: hv-helpdesk
+    reload: [havora-helpdesk-config.service]
+    restart: true
+  - template: proxy.caddy.j2
+    dest: /etc/havora/proxy.d/helpdesk.caddy
+    check: [/usr/sbin/havora-proxy, check]
+    reload: [havora-proxy-reload.service]
+  # Abgleich (bin/sync, havora-helpdesk-sync.timer, root): AD-Gruppen,
+  # Dienstpostfach, CA des DC, LDAP-Gruppen-DNs. Ohne Secrets
+  - template: sync.json.j2
+    dest: /etc/havora/helpdesk-sync.json
+    reload: [havora-helpdesk-sync.timer]
+    restart: true
+quadlets:
+  - file: havora-helpdesk.pod
+  - file: havora-helpdesk-valkey.container
+  - file: havora-helpdesk-memcached.container
+  - file: havora-helpdesk-init.container
+  - file: havora-helpdesk-config.container
+  - file: havora-helpdesk-rails.container
+  - file: havora-helpdesk-scheduler.container
+enable:
+  # Verzeichnis des Puma-Sockets für Caddy (/run/havora-proxy/helpdesk)
+  - havora-helpdesk-rundir.service
+  - havora-helpdesk-sync.timer

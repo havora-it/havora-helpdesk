@@ -1,0 +1,9 @@
+#!/usr/bin/perl
+# Healthcheck von Memcached (Image ohne nc): „version“ über den Unix-Socket.
+use strict;
+use warnings;
+use IO::Socket::UNIX;
+my $s = IO::Socket::UNIX->new(Peer => '/run/havora-helpdesk/memcached.sock', Timeout => 5) or exit 1;
+print $s "version\r\n";
+my $answer = <$s> // '';
+exit($answer =~ /^VERSION/ ? 0 : 1);

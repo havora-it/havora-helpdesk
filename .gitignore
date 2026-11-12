@@ -1,5 +1,5 @@
 /debian/.debhelper/
-/debian/havora-tasks/
+/debian/havora-helpdesk/
 /debian/files
 /debian/*.substvars
 /debian/*.debhelper.log

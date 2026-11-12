@@ -1,0 +1,13 @@
+[Unit]
+Description=Havora Workspace: Helpdesk regelmäßig abgleichen
+
+[Timer]
+OnActiveSec=1min
+OnBootSec=5min
+# Gesperrte Konten deaktiviert Zammads LDAP-Import selbst (stündlich); der
+# Abgleich legt Gruppen und Postfach an und meldet Änderungen
+OnUnitActiveSec=15min
+Unit=havora-helpdesk-sync.service
+
+[Install]
+WantedBy=timers.target

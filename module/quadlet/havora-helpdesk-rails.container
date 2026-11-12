@@ -1,0 +1,59 @@
+# Oberfläche und API von Zammad (Puma). Nur auf dem Unix-Socket
+# /run/havora-proxy/helpdesk/zammad.sock für havora-proxy (ADR 0037), kein
+# Port. Ohne Websocket-Server: die Oberfläche nutzt AJAX-Long-Polling über
+# Puma (websocket_backend ajax, spart ~430 MB).
+[Unit]
+Description=Havora: Helpdesk (Zammad)
+Requires=havora-helpdesk-init.service
+After=havora-helpdesk-init.service network-online.target
+ConditionPathIsMountPoint=%h/storage
+
+[Container]
+Image=registry.havora-it.de/havora-helpdesk/zammad:7.2
+ContainerName=havora-helpdesk-rails
+Pod=havora-helpdesk.pod
+User=0:0
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=all
+# Laufzeitdateien von Rails; Logs gehen nach stdout (journald)
+Tmpfs=/opt/zammad/tmp
+Tmpfs=/opt/zammad/log
+Tmpfs=/tmp
+EnvironmentFile=%h/zammad.env
+# Sockets von Valkey und Memcached
+Volume=%t/havora-helpdesk:/run/havora-helpdesk
+Volume=%h/storage:/opt/zammad/storage
+# CAs des Hosts und des DC (bin/sync), SSL_CERT_FILE in zammad.env
+Volume=%h/tls:/etc/havora/tls:ro
+Volume=/usr/share/havora/modules/helpdesk/lib:/havora:ro
+# Verzeichnis des Sockets (0750 hv-helpdesk:hv-proxy, systemd-tmpfiles,
+# havora-helpdesk-rundir.service); fehlt es, scheitert der Start sichtbar
+Volume=/run/havora-proxy/helpdesk:/run/havora-helpdesk-web
+LogDriver=journald
+LogOpt=tag=helpdesk-rails
+# Socket 0666 (umask 0111); Zugriff regelt das Verzeichnis
+Exec=bundle exec puma -b unix:///run/havora-helpdesk-web/zammad.sock?umask=0111 -e production
+HealthCmd=curl -fsS -o /dev/null --max-time 20 --unix-socket /run/havora-helpdesk-web/zammad.sock http://localhost/
+HealthInterval=60s
+HealthTimeout=30s
+HealthStartPeriod=300s
+HealthRetries=3
+Notify=healthy
+HealthOnFailure=kill
+StopTimeout=30
+AutoUpdate=registry
+
+[Service]
+# Sockets von Valkey und Memcached (fehlt das Verzeichnis, scheitert der Start)
+ExecStartPre=mkdir -p %t/havora-helpdesk
+ExecStartPre=rm -f /run/havora-proxy/helpdesk/zammad.sock
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=900
+# Gemessen (Spike 7.2.2): ~460–580 MB
+MemoryHigh=768M
+MemoryMax=1G
+
+[Install]
+WantedBy=default.target

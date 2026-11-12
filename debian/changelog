@@ -1,0 +1,19 @@
+havora-helpdesk (0.1.0) unstable; urgency=medium
+
+  * Erste Fassung: Modul helpdesk (Zammad 7.2) als Testmodul nur für
+    havora-testing (Paketfeld Havora-Channel: testing). Pod
+    havora-helpdesk mit Rails (Puma nur auf Unix-Socket für Caddy),
+    Scheduler (eigener Healthcheck über das Alter des letzten Job-Laufs),
+    eigenem Valkey und Memcached nur über Unix-Sockets; Einrichtung ohne
+    Handgriff per Rails-Runner (lib/setup.rb) im Einmal-Container, Seed
+    ohne Abrufe nach außen. Datenbank im gemeinsamen PostgreSQL ohne
+    Superuser. Anmeldung per OIDC (Authelia, öffentlicher Client mit
+    PKCE), Agenten und Admins aus AD-Gruppen (LDAP-Import mit
+    Rollenzuordnung), kein Login mit AD-Passwort. Tickets per Mail über
+    ein Dienstpostfach in havora-mail (IMAP/Submission),
+    Benachrichtigungen über smtp(). Zeiterfassung an. Kundenportal an,
+    Webformular per Schalter; beide Standard intern, optional öffentlich
+    (exposure helpdesk.web und helpdesk.form). Ohne Elasticsearch.
+    Statusprüfung, Abgleich-Timer.
+
+ -- Thorsten Spille <thorsten.spille@gmail.com>  Wed, 11 Nov 2026 03:00:00 +0100
