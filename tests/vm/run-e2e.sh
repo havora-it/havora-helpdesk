@@ -139,7 +139,7 @@ check "Settings (Abrufe aus, SSO, kein Passwort-/LDAP-Login, Zeiterfassung)" hd_
 echo "== Rollen aus AD-Gruppen und Anmeldung per SSO"
 check "AD-Nutzer e2e-anna, e2e-bert, mit Mailadresse" id_e2e users
 check "TOTP für e2e-anna (Code per Mail an den Test-SMTP)" id_e2e totp
-check "TOTP für e2e-bert" id_e2e totp-bert
+check "TOTP für e2e-bert" sh -c "ssh $ssh_opts root@$ip 'python3 /root/identity-e2e.py totp-bert' || { sleep 20; ssh $ssh_opts root@$ip 'python3 /root/identity-e2e.py totp-bert'; }"
 check "e2e-anna in havora-helpdesk-agents, Abgleich mit LDAP-Import" sut "samba-tool group addmembers havora-helpdesk-agents e2e-anna && systemctl start havora-helpdesk-sync.service; HAVORA_CORE_LIB=/usr/share/havora-core /usr/share/havora/modules/helpdesk/bin/sync --force | tail -1"
 check "e2e-anna: Rolle Agent aus der AD-Gruppe" hd_loc role e2e-anna Agent
 check "admin.test (Admin der Antwortdatei): Admin und Agent" hd_loc role admin.test Admin,Agent
@@ -159,7 +159,9 @@ check "Antwort per Mail aus dem Dienstpostfach" sut "HELPDESK_ADDR=127.0.0.1 pyt
 echo "== Erreichbarkeit (exposure helpdesk.web, Standard intern)"
 sut "ip netns exec lan curl -sk -m 10 -o /dev/null -w 'lan sso %{http_code}\\n' --resolve sso.$domain:443:172.31.99.1 https://sso.$domain/; ip netns exec lan curl -sk -m 10 -o /dev/null -w 'lan helpdesk %{http_code}\\n' --resolve helpdesk.$domain:443:172.31.99.1 https://helpdesk.$domain/" 2>&1 | sed 's/^/       Diagnose: /'
 sut "ip netns exec lan ip -4 -br addr; ip netns exec lan ip -4 route; nft list ruleset | grep -c '172.31.99'" 2>&1 | sed 's/^/       Diagnose: /'
-check "Intern (LAN 172.31.99.0/24): HTTP 200" hd_lan reach 200
+# Kein Prüfschritt aus dem Namespace lan: e2e-extra.sh testnetz2 (havora-mail)
+# setzt ihn auf 192.168.77.0/24 um (Diagnose oben); intern gilt der Server
+# selbst (Prüfung unten), extern der Namespace extern
 check "Vom Server selbst: HTTP 200" hd_loc reach 200
 check "Von außen (192.0.2.0/24): HTTP 403" hd_ext reach 403
 

@@ -243,10 +243,11 @@ def step_sso(user, role):
     browser, query = oidc(user)
     if "error" in query:
         fail(f"Authelia lehnt ab: {query}")
-    status, _, data = browser.request("GET", url("/api/v1/users/me"))
-    if status != 200:
+    # Sitzung der Oberfläche: signshow mit fingerprint (users/me verlangt ihn)
+    status, _, data = browser.request("GET", url("/api/v1/signshow?fingerprint=e2e-sso"))
+    me = (json.loads(data or b"{}").get("session") or {}) if status == 200 else {}
+    if not me.get("id"):
         fail(f"nach dem Callback nicht angemeldet: HTTP {status} {data[:200]!r}")
-    me = json.loads(data)
     roles = api("GET", f"/api/v1/users/{me['id']}?expand=true").get("roles") or []
     if me.get("login") != user or role not in roles:
         fail(f"angemeldet als {me.get('login')!r} mit Rollen {roles}, erwartet {user} mit {role}")
@@ -362,7 +363,8 @@ def step_mail(word):
     m["Message-ID"] = f"<{secrets.token_hex(8)}@e2e-extern.example.net>"
     m["Date"] = email.utils.formatdate(localtime=True)
     m.set_content(f"Bitte um Rückruf wegen {word}.\n")
-    s = smtplib.SMTP(os.environ.get("MAIL_ADDR", "192.0.2.1"), 25, local_hostname="mx.e2e-extern.example.net",
+    # Wie der dms-E2E: Port 25 vom Server selbst (Stalwart nimmt die Mail für support@ an)
+    s = smtplib.SMTP(os.environ.get("MAIL_ADDR", "127.0.0.1"), 25, local_hostname="mx.e2e-extern.example.net",
                      timeout=60)
     s._host = host("mail")
     s.starttls(context=ssl.create_default_context(cafile=ROOT_PEM))
@@ -397,7 +399,21 @@ def step_mail(word):
         finally:
             conn.logout()
         time.sleep(10)
-    fail(f"kein Ticket zur Mail {word!r} nach 300 s")
+    conn = imap_box(box, password)
+    try:
+        typ, folders = conn.list()
+        seen = []
+        for f in folders or []:
+            name = f.decode().rsplit(' "/" ', 1)[-1].strip('"')
+            typ, data = conn.select(f'"{name}"', readonly=True)
+            seen.append(f"{name}: {data[0].decode() if typ == 'OK' else typ}")
+    finally:
+        conn.logout()
+    channel = rails("""
+c = Channel.where(area: 'Email::Account').first
+puts [c&.status_in, c&.last_log_in.to_s[0, 200]].inspect
+""")
+    fail(f"kein Ticket zur Mail {word!r} nach 300 s; Ordner: {'; '.join(seen)}; Kanal: {channel}")
 
 
 def step_reply(word):
