@@ -17,6 +17,7 @@
       "description": "Helpdesk havora-helpdesk auf Basis von Zammad unter helpdesk.<domain.primary> (übersteuerbar mit domain.hostnames.helpdesk). TESTMODUL, nur havora-testing. Agenten und Admins melden sich per SSO an; Kunden schreiben per Mail, Formular oder Portal.",
       "properties": {
         "access": {
+          "description": "Zugriff auf Zammad über AD-Gruppen (Anmeldung per SSO); Rollen siehe Unterfelder",
           "type": "object",
           "additionalProperties": false,
           "default": {},
@@ -48,6 +49,7 @@
           "description": "Ticket-Gruppen in Zammad. Die erste nimmt Mails des Dienstpostfachs und das Formular an"
         },
         "mail": {
+          "description": "Tickets per Mail über ein Dienstpostfach in havora-mail",
           "type": "object",
           "additionalProperties": false,
           "default": {},
@@ -72,6 +74,7 @@
           }
         },
         "portal": {
+          "description": "Kundenportal: Kunden sehen und beantworten ihre Tickets im Browser",
           "type": "object",
           "additionalProperties": false,
           "default": {},
@@ -89,6 +92,7 @@
           }
         },
         "form": {
+          "description": "Webformular für Tickets von der eigenen Website",
           "type": "object",
           "additionalProperties": false,
           "default": {},
@@ -101,6 +105,7 @@
           }
         },
         "time_accounting": {
+          "description": "Zeiterfassung je Ticket",
           "type": "object",
           "additionalProperties": false,
           "default": {},
