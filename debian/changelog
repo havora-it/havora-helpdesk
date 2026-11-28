@@ -1,3 +1,10 @@
+havora-helpdesk (0.1.1) unstable; urgency=medium
+
+  * Schema: 5 Felder ohne description beschrieben (Feldreferenz im
+    Handbuch und havora answers explain; Lückenbericht der Docs-CI).
+
+ -- Thorsten Spille <thorsten.spille@gmail.com>  Sat, 28 Nov 2026 15:30:00 +0100
+
 havora-helpdesk (0.1.0) unstable; urgency=medium
 
   * Erste Fassung: Modul helpdesk (Zammad 7.2) als Testmodul nur für
