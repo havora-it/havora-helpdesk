@@ -28,7 +28,7 @@
               "uniqueItems": true,
               "items": {"$ref": "#/$defs/helpdesk_ad_group"},
               "default": ["havora-helpdesk-agents"],
-              "description": "Mitglieder (auch verschachtelt) werden Agenten (Rolle Agent, Zugriff auf alle Gruppen aus helpdesk.groups). Der Abgleich legt fehlende Gruppen leer an; Konten kommen per LDAP-Abgleich nach Zammad"
+              "description": "Mitglieder (auch verschachtelt) werden Agenten (Rolle Agent, Zugriff auf alle Gruppen aus helpdesk.groups). havora-identity legt fehlende Gruppen leer an (OU=Groups,OU=Havora); Konten kommen per LDAP-Abgleich nach Zammad"
             },
             "admin_groups": {
               "type": "array",
@@ -36,7 +36,7 @@
               "uniqueItems": true,
               "items": {"$ref": "#/$defs/helpdesk_ad_group"},
               "default": ["havora-helpdesk-admins"],
-              "description": "Mitglieder werden Admins und Agenten in Zammad. Admins der Antwortdatei (users mit admin: true) nimmt der Abgleich je einmal in die erste Gruppe auf"
+              "description": "Mitglieder werden Admins und Agenten in Zammad. Fehlende legt havora-identity leer an; Admins der Antwortdatei (users mit admin: true) nimmt es je einmal in die erste Gruppe auf"
             }
           }
         },

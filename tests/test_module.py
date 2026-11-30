@@ -55,7 +55,11 @@ def config(helpdesk=None, mail=True):
     return cfg
 
 
-def render(path, cfg, exposures=None, relay=RELAY):
+# OU der Dienstkonten wie havora-core directory.OUS (ab 0.165.0)
+SERVICE_OUS = {"legacy": "OU=Havora-System", "havora": "OU=Service Accounts,OU=System,OU=Havora"}
+
+
+def render(path, cfg, exposures=None, relay=RELAY, layout="legacy"):
     exposures = exposures or {}
     env = jinja2.Environment(undefined=jinja2.StrictUndefined, keep_trailing_newline=True)
     env.globals.update(
@@ -72,6 +76,9 @@ def render(path, cfg, exposures=None, relay=RELAY):
         exposure=lambda key: exposures.get(key, "internal"),
         visibility=lambda label: "public" if "public" in exposures.values() else "internal",
         home="/srv/hv/helpdesk",
+        # Nachbau von directory_ou() (havora-core >= 0.165.0)
+        directory_ou=lambda role, lay=None: {"service_accounts": SERVICE_OUS[lay or layout]}[role]
+        + ",DC=ad,DC=muster,DC=de",
     )
     return env.from_string(path.read_text()).render()
 
@@ -172,13 +179,29 @@ def test_valkey_conf_socket_only():
 
 def test_sync_json():
     s = json.loads(render(MODULE / "templates/sync.json.j2", config()))
-    assert s["admins"] == ["chef"]
-    assert s["mailbox"] == {"address": "support@muster.de", "account": "havora-support", "name": "Muster GmbH Support",
+    assert "admins" not in s        # Startmitglieder: havora-identity (directory)
+    assert s["mailbox"] == {"address": "support@muster.de", "account": "havora-support",
+                            "account_ou": "OU=Havora-System", "name": "Muster GmbH Support",
                             "imap_host": "mail.muster.de", "imap_port": 4993, "smtp_host": "mail.muster.de",
                             "smtp_port": 4587}
     assert json.loads(render(MODULE / "templates/sync.json.j2", config(mail=False)))["mailbox"] is None
     off = config({"mail": {"enabled": False}})
     assert json.loads(render(MODULE / "templates/sync.json.j2", off))["mailbox"] is None
+    new = json.loads(render(MODULE / "templates/sync.json.j2", config(), layout="havora"))
+    assert new["mailbox"]["account_ou"] == "OU=Service Accounts,OU=System,OU=Havora"
+
+
+def test_directory_groups():
+    """AD-Gruppen nur deklariert (ADR 0052), havora-identity legt sie an."""
+    groups = META["directory"]["groups"]
+    assert [g["name"]["config"] for g in groups] == ["helpdesk.access.admin_groups", "helpdesk.access.agent_groups"]
+    assert [g["initial_members"] for g in groups] == ["admins", "none"]
+    cfg = config()
+    for g in groups:
+        assert g["kind"] == "access" and g["description"].startswith("Havora: ")
+        assert cfg["helpdesk"]["access"][g["name"]["config"].rsplit(".", 1)[1]]
+    text = (MODULE / "bin/sync").read_text()
+    assert "group add" not in text and "addmembers" not in text
 
 
 def caddy(exposures):
@@ -375,9 +398,7 @@ echo "$*" >> {log}
 case "$1 $2 $3" in
   "samba-tool group show")
     [ -e {tmp_path}/grp-"$4" ] || exit 1
-    echo "dn: CN=$4,CN=Users,DC=ad,DC=muster,DC=de" ;;
-  "samba-tool group add") touch {tmp_path}/grp-"$4" ;;
-  "samba-tool group listmembers") echo admin ;;
+    echo "dn: CN=$4,OU=Groups,OU=Havora,DC=ad,DC=muster,DC=de" ;;
   "samba-tool user show") [ "$4" = chef ] || exit 1 ;;
 esac
 """)
@@ -406,16 +427,27 @@ esac
         assert done.returncode == 0, done.stderr
         return json.loads(done.stdout.strip().splitlines()[-1])
 
+    # Gruppen fehlen noch (havora-identity legt sie an): Lauf scheitert, nichts angelegt
+    done = subprocess.run([sys.executable, str(MODULE / "bin/sync"), "--config", str(conf)], env=env,
+                          capture_output=True, text=True, timeout=60)
+    assert done.returncode == 1 and "havora-helpdesk-agents, havora-helpdesk-admins" in done.stderr
+    assert "fehlt noch" in json.loads((tmp_path / "state/state.json").read_text())["error"]
+    for name in ("havora-helpdesk-agents", "havora-helpdesk-admins"):
+        (tmp_path / f"grp-{name}").touch()
+    log.write_text("")
     first = run()
-    assert first["groups_created"] == ["havora-helpdesk-agents", "havora-helpdesk-admins"]
+    assert "groups_created" not in first and "admins_added" not in first
     assert first["applied"] is True and first["ldap_import"] == {"finished": True}
     spec = json.loads((home / "sync.json").read_text())
-    assert spec["group_dns"]["havora-helpdesk-agents"] == "CN=havora-helpdesk-agents,CN=Users,DC=ad,DC=muster,DC=de"
+    assert spec["group_dns"] == {
+        "havora-helpdesk-agents": "CN=havora-helpdesk-agents,OU=Groups,OU=Havora,DC=ad,DC=muster,DC=de",
+        "havora-helpdesk-admins": "CN=havora-helpdesk-admins,OU=Groups,OU=Havora,DC=ad,DC=muster,DC=de"}
     assert spec["mailbox"]["password"] == "geraete-pw" and spec["mailbox"]["imap_port"] == 4993
     assert oct((home / "sync.json").stat().st_mode & 0o777) == "0o600"
     assert "CA des DC" in (home / "tls/ca-bundle.pem").read_text()
     calls = log.read_text()
-    assert "samba-tool user add havora-support --random-password --mail-address support@muster.de" in calls
-    assert "samba-tool group addmembers havora-helpdesk-admins chef" in calls
+    assert ("samba-tool user add havora-support --random-password --mail-address support@muster.de "
+            "--given-name Helpdesk --userou=OU=Havora-System") in calls
+    assert "group add" not in calls and "addmembers" not in calls
     assert "device-password support@muster.de" in calls
     assert calls.count("restart havora-helpdesk-config.service") == 1

@@ -35,6 +35,14 @@ Pod `havora-helpdesk` des Dienstnutzers `hv-helpdesk` (rootless, read-only):
   `havora-ldap-helpdesk`, LDAPS) nimmt nur aktive Mitglieder von
   `helpdesk.access.agent_groups` (Rolle Agent) und `admin_groups` (Admin und
   Agent). Gesperrte AD-Konten deaktiviert der nächste Import (stündlich).
+- Die Gruppen stehen unter `directory` in `module.yaml` (ab 0.2.0, ADR
+  0052): havora-identity legt fehlende leer in `OU=Groups,OU=Havora` an und
+  nimmt die Admins der Antwortdatei einmalig in die erste Admin-Gruppe auf.
+  Der Abgleich (`bin/sync`) liest nur ihre DNs; fehlt eine noch, scheitert
+  er und versucht es mit dem Timer erneut. Bis 0.1 legte er sie selbst an.
+- Das Dienstpostfach `havora-<adresse>` legt der Abgleich gleich in der OU
+  der Dienstkonten an (`OU=Service Accounts,OU=System,OU=Havora`, vor dem
+  Umzug `OU=Havora-System`).
 - Kein Login mit dem AD-Passwort an Authelia vorbei (`auth_ldap` leer), kein
   Anlegen von Konten über OIDC.
 - Passwort-Login nur für Kundenkonten des Kundenportals

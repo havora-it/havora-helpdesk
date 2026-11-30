@@ -38,6 +38,22 @@ requires: [host, identity, proxy, db]
 # Lesekonto havora-ldap-helpdesk für den LDAP-Abgleich (AD-Gruppe → Rolle)
 ldap_accounts:
   - name: helpdesk
+# AD-Gruppen der Rollen (ADR 0052, havora-core >= 0.165.0, havora-identity
+# >= 0.55.0): havora-identity legt fehlende leer an (OU=Groups,OU=Havora,
+# Kennzeichen havora:helpdesk) und nimmt die Admins der Antwortdatei
+# einmalig in die erste Admin-Gruppe auf. bin/sync liest nur ihre DNs
+# (Rollenzuordnung in Zammad). admin_groups vorn: Nennt agent_groups
+# dieselbe Gruppe, gilt der erste Eintrag
+directory:
+  groups:
+    - name: {config: helpdesk.access.admin_groups}
+      kind: access
+      description: "Havora: Helpdesk, Admins und Agenten (havora-helpdesk)"
+      initial_members: admins
+    - name: {config: helpdesk.access.agent_groups}
+      kind: access
+      description: "Havora: Helpdesk, Agenten (havora-helpdesk)"
+      initial_members: none
 # Dienstpostfach (bin/sync legt es mit havora-mail an): nur der
 # Standardname support; eine andere Adresse braucht ein ad_accounts aus der
 # Antwortdatei (offen, havora-core, wie havora-dms)
