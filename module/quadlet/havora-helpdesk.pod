@@ -22,4 +22,9 @@ AddHost=geo.zammad.com:127.0.0.1
 AddHost=nominatim.openstreetmap.org:127.0.0.1
 AddHost=support.zammad.com:127.0.0.1
 # Nur das Netz teilen: jeder Container behält IPC und /dev/shm
-PodmanArgs=--share=net
+# Pod läuft weiter, auch wenn kein Container mehr läuft (--exit-policy=
+# continue statt stop, das Quadlet setzt): Sonst hält podman den Pod an,
+# sobald der letzte Container stoppt, und dessen Neustart scheitert („Bound
+# to unit …-pod.service, but unit isn't active“, Restart= greift nicht).
+# Podman 5.4 (trixie) kennt den Quadlet-Schlüssel ExitPolicy= noch nicht.
+PodmanArgs=--share=net --exit-policy=continue

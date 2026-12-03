@@ -9,6 +9,7 @@ import configparser
 import copy
 import json
 import os
+import re
 import socketserver
 import subprocess
 import sys
@@ -281,6 +282,8 @@ def test_pod_hosts():
     for name in ("images.zammad.com", "geo.zammad.com", "nominatim.openstreetmap.org"):
         assert f"AddHost={name}:127.0.0.1" in text
     assert "PublishPort" not in text
+    # Pod bleibt, wenn alle Container zugleich neu starten (Quadlet: stop)
+    assert re.findall(r"^PodmanArgs=(.*)$", text, re.MULTILINE) == ["--share=net --exit-policy=continue"]
     assert "AddHost=mail." not in render(MODULE / "quadlet/havora-helpdesk.pod", config(mail=False))
 
 
