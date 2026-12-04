@@ -27,5 +27,5 @@ copy() {
 }
 copy ghcr.io/zammad/zammad@sha256:c3e5395961cbefbd626f852711078a351cd5adb27f57669e8a5fa0e7c7859f95 havora-helpdesk/zammad:7.2
 copy docker.io/valkey/valkey@sha256:3ab0eca823ebbf0fe352476ebac330ac9e5f14b592b9a954eab296d341e81b0e havora-helpdesk/valkey:9.1
-copy docker.io/library/memcached@sha256:a395a1bcf5e0e2b0fa4a0142e12b4e24a2320ba4b7c6ffa8655a1a86e8f29dee havora-helpdesk/memcached:1.6
+copy docker.io/library/memcached@sha256:6b0fd5e4e0d5cce66bb9262363324e35fa3873866aa6f6f8f31acb4a10934923 havora-helpdesk/memcached:1.6
 ls "$in"/*.deb
