@@ -26,6 +26,6 @@ copy() {
 	echo "$2 <- $1"
 }
 copy ghcr.io/zammad/zammad@sha256:c3e5395961cbefbd626f852711078a351cd5adb27f57669e8a5fa0e7c7859f95 havora-helpdesk/zammad:7.2
-copy docker.io/valkey/valkey@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7 havora-helpdesk/valkey:9.1
+copy docker.io/valkey/valkey@sha256:3ab0eca823ebbf0fe352476ebac330ac9e5f14b592b9a954eab296d341e81b0e havora-helpdesk/valkey:9.1
 copy docker.io/library/memcached@sha256:a395a1bcf5e0e2b0fa4a0142e12b4e24a2320ba4b7c6ffa8655a1a86e8f29dee havora-helpdesk/memcached:1.6
 ls "$in"/*.deb
