@@ -20,6 +20,7 @@ import imaplib
 import importlib.util
 import json
 import os
+import re
 import secrets
 import smtplib
 import socket
@@ -437,6 +438,34 @@ def step_reply(word):
     fail("Versandstatus der Antwort nach 150 s unbekannt")
 
 
+def step_assets():
+    """Startseite wie ein Browser: alle /assets/-Dateien daraus mit 200, /cable mit 101 (Upgrade über Caddy)."""
+    browser = Browser()
+    status, _, data = browser.request("GET", url("/"), headers={"Accept": "text/html"})
+    if status != 200:
+        fail(f"Startseite: HTTP {status}")
+    paths = sorted(set(re.findall(r"""["'](/assets/[^"'?#]+)""", data.decode(errors="replace"))))
+    if not any(p.endswith(".js") for p in paths) or not any(p.endswith(".css") for p in paths):
+        fail(f"Startseite ohne JS/CSS unter /assets/: {paths}")
+    for path in paths:
+        status, headers, body = browser.request("GET", url(path), headers={"Accept": "*/*"})
+        if status != 200 or not body:
+            fail(f"GET {path}: HTTP {status} ({len(body)} Bytes), Oberfläche bliebe bei „Loading…“")
+    print(f"OK {len(paths)} Dateien aus der Startseite unter /assets/ mit HTTP 200")
+    # ActionCable (GraphQL-Subscriptions) über Caddy; /ws gibt es nicht
+    # (websocket_backend ajax, Long-Polling über /api/v1/message_*)
+    conn = Connection(host("helpdesk"), 443, timeout=30, context=browser.context)
+    conn.request("GET", "/cable", headers={
+        "Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13",
+        "Sec-WebSocket-Key": base64.b64encode(secrets.token_bytes(16)).decode(),
+        "Origin": f"https://{host('helpdesk')}"})
+    status = conn.getresponse().status
+    conn.close()
+    if status != 101:
+        fail(f"GET /cable (WebSocket-Upgrade): HTTP {status}, erwartet 101")
+    print("OK /cable: WebSocket-Upgrade über havora-proxy (101)")
+
+
 def step_reach(expect):
     status, _, _ = Browser().request("GET", url("/"))
     if str(status) != expect:
@@ -457,6 +486,7 @@ def main():
         "mail": step_mail,
         "reply": step_reply,
         "reach": step_reach,
+        "assets": step_assets,
     }
     if len(sys.argv) < 2 or sys.argv[1] not in steps:
         fail(f"Schritt fehlt: {', '.join(steps)}")

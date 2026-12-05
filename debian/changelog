@@ -1,3 +1,16 @@
+havora-helpdesk (0.3.5) unstable; urgency=medium
+
+  * Oberfläche blieb bei „Loading…“: /assets/* (JS, CSS) lieferte 404.
+    Upstream liefert nginx public/ aus; hier hängt Puma direkt am Socket
+    hinter havora-proxy, und Rails liefert in production statische Dateien
+    nur mit RAILS_SERVE_STATIC_FILES. Die Rails-Unit setzt sie jetzt
+    (Environment=, nur dieser Container). Fehler seit 0.1.0.
+  * E2E-Schritt „assets“: alle /assets/-Dateien der ausgelieferten
+    Startseite mit HTTP 200, WebSocket-Upgrade auf /cable (ActionCable)
+    über havora-proxy mit 101. /ws bleibt 404 (websocket_backend ajax).
+
+ -- Thorsten Spille <thorsten.spille@gmail.com>  Sat, 05 Dec 2026 10:31:20 +0100
+
 havora-helpdesk (0.3.4) unstable; urgency=medium
 
   * memcached 1.6.45 neu gebaut (Neubau desselben Tags, freehold-images

@@ -165,6 +165,7 @@ sut "ip netns exec lan ip -4 -br addr; ip netns exec lan ip -4 route; nft list r
 # setzt ihn auf 192.168.77.0/24 um (Diagnose oben); intern gilt der Server
 # selbst (Prüfung unten), extern der Namespace extern
 check "Vom Server selbst: HTTP 200" hd_loc reach 200
+check "Oberfläche: Assets aus der Startseite (200), /cable (101)" hd_loc assets
 check "Von außen (192.0.2.0/24): HTTP 403" hd_ext reach 403
 
 echo "== Keine Verbindungen nach außen, Status, Idempotenz, Speicher"
