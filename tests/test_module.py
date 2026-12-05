@@ -456,3 +456,9 @@ esac
     assert "group add" not in calls and "addmembers" not in calls
     assert "device-password support@muster.de" in calls
     assert calls.count("restart havora-helpdesk-config.service") == 1
+
+
+def test_mail_required():
+    """Pflicht-Mail (Entscheidung 2026-12-05): havora-core sperrt bzw. warnt, kein eigener Hinweis mehr."""
+    assert META["smtp"]["required"] is True
+    assert not [n for n in META.get("notices", []) if n["path"] == "smtp"]

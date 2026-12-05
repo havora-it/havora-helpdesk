@@ -87,8 +87,11 @@ status_checks:
 # Benachrichtigungen an Agenten: mit havora-mail über Stalwart (Konto
 # havora-smtp-helpdesk), sonst über den Abschnitt smtp. Antworten an Kunden
 # gehen über das Dienstpostfach selbst (Mailkanal)
+# Pflicht-Mail (havora-core >= 0.178.0, Entscheidung 2026-12-05): ohne havora-mail
+# und ohne Smarthost lässt havora das Modul nicht zu (läuft es schon: WARNUNG)
 smtp:
   name: Helpdesk
+  required: true
 # Erreichbarkeit (ADR 0042): Oberfläche Standard intern; das Formular
 # (helpdesk.form) kann allein öffentlich werden, dann bleibt alles außer
 # den Formularpfaden intern (Template)
@@ -142,12 +145,6 @@ notices:
       Tickets per Mail brauchen havora-mail (Dienstpostfach auf diesem
       Server); ohne havora-mail nur Formular und Portal. Ein fremdes
       Postfach trägt der Admin in Zammad selbst ein
-  - when: "smtp() is none"
-    path: smtp
-    message: >-
-      kein SMTP-Relay angegeben: der Helpdesk verschickt keine
-      Benachrichtigungen an Agenten. Relay im Abschnitt smtp eintragen (oder
-      havora-mail aktivieren)
 portal:
   - id: helpdesk
     title: {de: Helpdesk, en: Helpdesk}
