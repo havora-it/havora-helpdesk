@@ -265,6 +265,8 @@ def test_rails_socket_and_order():
     assert q["Container"]["Exec"].startswith("bundle exec puma -b unix:///run/havora-helpdesk-web/zammad.sock")
     assert q["Unit"]["Requires"] == "havora-helpdesk-init.service"
     assert "ExecStartPre=rm -f /run/havora-proxy/helpdesk/zammad.sock" in text
+    # Ohne nginx liefert Puma public/assets selbst aus (sonst „Loading…“)
+    assert "Environment=RAILS_SERVE_STATIC_FILES=true" in text
     _, init = quadlet(MODULE / "quadlet/havora-helpdesk-init.container")
     assert init["Unit"]["PartOf"] == "havora-helpdesk-rails.service"
     assert "db:migrate" in init["Container"]["Exec"] and "--no-seed" not in init["Container"]["Exec"]
