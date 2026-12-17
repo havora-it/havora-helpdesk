@@ -213,6 +213,8 @@ def test_caddy_internal_default():
     text = caddy({})
     assert "helpdesk.muster.de {" in text and "import havora-internal" in text
     assert "reverse_proxy unix//run/havora-proxy/helpdesk/zammad.sock" in text
+    for h in ("Remote-User", "X-Forwarded-User", "Forwarded", "X-Forwarded-Scheme", "X-Forwarded-Ssl"):
+        assert f"request_header -{h}\n" in text
     assert "import havora-only-internal" not in text and "127.0.0.1" not in text
 
 
@@ -255,7 +257,7 @@ def test_quadlet_rules(path):
         assert c["AutoUpdate"] == "registry"
         assert s["Restart"] == "on-failure" and s["RestartSec"] == "10s"
     if "zammad" in c["Image"]:
-        assert c["Image"] == "registry.havora-it.de/havora-helpdesk/zammad:7.2"
+        assert c["Image"] == "registry.havora-it.de/havora-helpdesk/zammad:7.3"
         assert "Volume=%h/storage:/opt/zammad/storage" in text and "EnvironmentFile=%h/zammad.env" in text
 
 

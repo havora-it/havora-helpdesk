@@ -11,7 +11,7 @@ After=havora-helpdesk-init.service network-online.target
 ConditionPathIsMountPoint=%h/storage
 
 [Container]
-Image=registry.havora-it.de/havora-helpdesk/zammad:7.2
+Image=registry.havora-it.de/havora-helpdesk/zammad:7.3
 ContainerName=havora-helpdesk-rails
 Pod=havora-helpdesk.pod
 User=0:0
