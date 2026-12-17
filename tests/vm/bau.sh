@@ -25,7 +25,7 @@ copy() {
 	timeout 1800 skopeo copy -q --all --dest-tls-verify=false "docker://$1" "docker://$registry/helpdesk-e2e/$2"
 	echo "$2 <- $1"
 }
-copy ghcr.io/zammad/zammad@sha256:c3e5395961cbefbd626f852711078a351cd5adb27f57669e8a5fa0e7c7859f95 havora-helpdesk/zammad:7.2
+copy ghcr.io/zammad/zammad@sha256:364733389b54deb05ea93aa93ff8c78faf49c84010e6c2777157d72f2bee3249 havora-helpdesk/zammad:7.3
 copy docker.io/valkey/valkey@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91 havora-helpdesk/valkey:9.2
 copy docker.io/library/memcached@sha256:6b0fd5e4e0d5cce66bb9262363324e35fa3873866aa6f6f8f31acb4a10934923 havora-helpdesk/memcached:1.6
 ls "$in"/*.deb

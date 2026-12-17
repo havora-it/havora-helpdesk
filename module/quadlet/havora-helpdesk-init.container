@@ -11,7 +11,7 @@ Wants=havora-helpdesk-valkey.service havora-helpdesk-memcached.service
 ConditionPathIsMountPoint=%h/storage
 
 [Container]
-Image=registry.havora-it.de/havora-helpdesk/zammad:7.2
+Image=registry.havora-it.de/havora-helpdesk/zammad:7.3
 ContainerName=havora-helpdesk-init
 Pod=havora-helpdesk.pod
 User=0:0

@@ -1,3 +1,17 @@
+havora-helpdesk (0.6.0) unstable; urgency=medium
+
+  * Zammad auf die Linie 7.3 (7.3.1, freehold-images #88): Quadlets auf
+    havora-helpdesk/zammad:7.3, E2E-Bau spiegelt den Digest von
+    7.3.1-0053. Laut Release-Notes keine geänderten Umgebungsvariablen,
+    Migrationen laufen wie bisher im Init-Container (rake db:migrate);
+    PostgreSQL >= 15 und Redis >= 7 unverändert. 7.3.1 behebt u. a.
+    GHSA-hwmj-jrcp-hw9q und GHSA-c35r-vv88-685j.
+  * Caddy übernimmt Remote-User, X-Forwarded-User, Forwarded,
+    X-Forwarded-Scheme und X-Forwarded-Ssl nicht mehr vom Client (wie
+    contrib/nginx ab Zammad 7.3, GHSA-4749-hj8h-f4jf).
+
+ -- Thorsten Spille <thorsten@spille-it.de>  Thu, 17 Dec 2026 15:07:31 +0100
+
 havora-helpdesk (0.5.0) unstable; urgency=medium
 
   * Neue Linie Valkey 9.2 (Image havora-helpdesk/valkey:9.2, Sicherheit,
