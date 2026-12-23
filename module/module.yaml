@@ -154,6 +154,10 @@ portal:
     host: helpdesk
     icon: link
     order: 56
+# Stufe für Neustarts (ADR 0058, havora-core >= 0.185.0): wann außerhalb des
+# Wartungsfensters neu gestartet werden darf.
+restart:
+  default: session
 files:
   # Verbindungen (Datenbank, Valkey, Memcached) als Umgebung der Container
   - template: zammad.env.j2
