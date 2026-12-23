@@ -14,7 +14,7 @@ Architecture: all
 # Öffentlicher OIDC-Client (PKCE), ldap_accounts, exposure mit paths
 # (havora-core); Erreichbarkeit und havora-only-internal (havora-proxy
 # >= 0.24.0); safefs für bin/sync (havora-core)
-Depends: havora-core (>= 0.178.0), havora-identity (>= 0.55.0), havora-host (>= 0.5.0),
+Depends: havora-core (>= 0.185.0), havora-identity (>= 0.55.0), havora-host (>= 0.5.0),
  havora-postgres (>= 0.4.0), havora-proxy (>= 0.24.0), podman, python3, ${misc:Depends}
 # Nur havora-testing: freehold-ci publish (check.sh) veröffentlicht ein
 # Paket mit diesem Feld in kein anderes Repository; eine spätere Freigabe
